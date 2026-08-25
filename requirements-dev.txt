@@ -4,3 +4,6 @@
 # the app itself, only to develop it.
 ruff
 pre-commit
+
+# httpx backs fastapi.testclient.TestClient in tests/api/.
+httpx

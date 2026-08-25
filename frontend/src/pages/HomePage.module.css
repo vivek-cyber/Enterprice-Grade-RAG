@@ -1,0 +1,211 @@
+/* The home page is the graph's first branch.
+ *
+ * The agent's defining move is a conditional edge that routes a question to
+ * one of two nodes. This page is that edge: one origin, two paths, drawn in
+ * the same stroke the architecture diagram uses. It is what earns the
+ * left/right split rather than merely arranging one.
+ */
+
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-6) var(--sp-5);
+  max-width: 1000px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.masthead {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.title {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+}
+
+.standfirst {
+  max-width: 46ch;
+  color: var(--ink-dim);
+}
+
+/* The fork. */
+.branch {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  height: 56px;
+  /* Cancel the page's flex gap so the edges land on the cards rather
+   * than stopping short of them. */
+  margin-bottom: calc(var(--sp-5) * -1);
+}
+
+.origin {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.edges {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.edges path {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 1.5;
+}
+
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-5);
+  width: 100%;
+  max-width: 720px;
+}
+
+.door {
+  --door-accent: var(--stage-retrieval);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 210px;
+  padding: var(--sp-5);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--door-accent);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.door:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--door-accent);
+}
+
+.doorIcon {
+  color: var(--door-accent);
+  margin-bottom: var(--sp-2);
+}
+
+.doorTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.doorBody {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.doorGo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: auto;
+  padding-top: var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--door-accent);
+}
+
+.door:hover .doorGo svg {
+  transform: translateX(3px);
+}
+
+.doorGo svg {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+/* The footer readout: the measurement the whole system turns on. */
+.readout {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--rule);
+}
+
+.readoutLabel {
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+  line-height: 1.6;
+  max-width: 62ch;
+}
+
+@media (max-width: 760px) {
+  .doors {
+    grid-template-columns: 1fr;
+  }
+
+  .branch {
+    height: 32px;
+    max-width: 2px;
+  }
+
+  .edges {
+    display: none;
+  }
+
+  .stem {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1.5px;
+    margin-left: -0.75px;
+    background: var(--rule-strong);
+  }
+
+  .door {
+    min-height: 0;
+  }
+}
+
+@media (min-width: 761px) {
+  .stem {
+    display: none;
+  }
+}

@@ -1,0 +1,164 @@
+/* Design tokens and global resets.
+ *
+ * Direction: the interface as a measuring instrument. This system's defining
+ * act is scoring similarity and then deciding, so the visual language is
+ * drawn from scales, tick marks and tabular figures rather than from generic
+ * product styling. The signature element is the calibration scale in
+ * components/CalibrationScale.tsx.
+ */
+
+:root {
+  /* Ground: cool technical paper. Documents are this system's raw material,
+   * and the diagrams read better on light than on dark. */
+  --paper: #f4f6f8;
+  --surface: #ffffff;
+  --surface-sunk: #edf0f4;
+  --ink: #171a1f;
+  --ink-dim: #5b6470;
+  --ink-faint: #8b95a3;
+  --rule: #dce1e7;
+  --rule-strong: #c3ccd6;
+
+  /* The four pipeline stages. These are identity, not decoration: the same
+   * hue marks a stage in the high-level diagram, its detail diagram, its
+   * card and its page header. The ramp runs warm to cool, tracing the
+   * transformation the pipeline performs -- an unstructured PDF at one end,
+   * a normalised 768-dimension vector at the other. All four clear 4.5:1
+   * against --paper. */
+  --stage-ingestion: #b4622a;
+  --stage-vectorstore: #1f6f6b;
+  --stage-retrieval: #2f5ca8;
+  --stage-agent: #6b3fa0;
+
+  --danger: #b3261e;
+
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.75rem;
+
+  /* 4/8 rhythm. */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4rem;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  /* Chunking overlaps adjacent windows by 150 of 1200 characters. Stacked
+   * source cards interlock by this measure to say so. */
+  --overlap: 12px;
+
+  --dur-fast: 120ms;
+  --dur: 220ms;
+  --dur-exit: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --shadow-card: 0 1px 2px rgb(23 26 31 / 6%);
+  --shadow-lift: 0 6px 16px rgb(23 26 31 / 10%);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+code,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/* Scores, counts and ids must not jitter as they change. */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus treatment everywhere, always visible. */
+:focus-visible {
+  outline: 3px solid var(--stage-retrieval);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Chunk text, absolute paths and hex ids must reflow rather than force the
+ * page to scroll sideways. */
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

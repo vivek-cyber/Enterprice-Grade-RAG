@@ -1,0 +1,117 @@
+/* The signature element.
+ *
+ * Every retrieved chunk carries a cosine score, and this system's threshold
+ * is measured rather than guessed: questions the corpus covers scored
+ * 0.68-0.70, questions plainly outside it scored 0.51-0.56, and 0.6 sits in
+ * the gap. This draws that measurement, and plots a score against it.
+ */
+
+.scale {
+  --plot: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.track {
+  position: relative;
+  height: 10px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+.compact .track {
+  height: 7px;
+}
+
+/* The two measured bands. */
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.band[data-band='off'] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--rule-strong) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+.band[data-band='on'] {
+  background: color-mix(in srgb, var(--stage-retrieval) 22%, transparent);
+}
+
+/* The threshold: a real tick, not a gradient. */
+.threshold {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+}
+
+/* One chunk's score. */
+.marker {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--stage-retrieval);
+  border: 1.5px solid var(--surface);
+  border-radius: 1px;
+}
+
+.compact .marker {
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+}
+
+.axis {
+  position: relative;
+  height: 1.1em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.tick {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.tick[data-emphasis='true'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.swatch {
+  width: 20px;
+  height: 9px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  flex: none;
+}

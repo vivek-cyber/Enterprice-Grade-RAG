@@ -26,3 +26,9 @@ pytest-cache-files-*/
 # OS
 .DS_Store
 Thumbs.db
+
+# Frontend build artifacts (regenerable)
+frontend/node_modules/
+frontend/dist/
+.vite/
+*.tsbuildinfo

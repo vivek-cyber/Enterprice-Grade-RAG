@@ -1,0 +1,125 @@
+.row {
+  display: flex;
+  margin-bottom: var(--sp-5);
+}
+
+.row[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.bubble {
+  max-width: 88%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-base);
+  line-height: 1.65;
+}
+
+.row[data-role='user'] .bubble {
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-bottom-right-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.row[data-role='agent'] .bubble {
+  max-width: 100%;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--stage-agent);
+  box-shadow: var(--shadow-card);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.elapsed {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+/* Markdown body. */
+.body > * + * {
+  margin-top: var(--sp-3);
+}
+
+.body p {
+  overflow-wrap: anywhere;
+}
+
+.body ul,
+.body ol {
+  margin: 0;
+  padding-left: 1.35em;
+}
+
+.body li + li {
+  margin-top: var(--sp-1);
+}
+
+.body h1,
+.body h2,
+.body h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.body pre {
+  margin: 0;
+  padding: var(--sp-3);
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-size: var(--text-sm);
+}
+
+.body code {
+  background: var(--surface-sunk);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.body pre code {
+  background: none;
+  padding: 0;
+}
+
+.body table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  display: block;
+  overflow-x: auto;
+}
+
+.body th,
+.body td {
+  border: 1px solid var(--rule);
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+}
+
+.body blockquote {
+  margin: 0;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--rule-strong);
+  color: var(--ink-dim);
+}
+
+/* The agent ends every reply with an italic "Source: ..." line. The badge in
+ * the header already says that, so the line is set quietly rather than twice
+ * at full weight. */
+.body em:only-child {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}

@@ -1,0 +1,142 @@
+/* One node component for both diagram levels. Kind and accent arrive as
+ * data, so the two levels stay consistent by construction rather than by
+ * discipline: same card, same rule, same type. */
+
+.node {
+  --node-accent: var(--stage-agent);
+
+  position: relative;
+  width: 230px;
+  min-height: 62px;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--node-accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.label {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.caption {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.icon {
+  color: var(--node-accent);
+  flex: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.chevron {
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  color: var(--node-accent);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+/* A stage: the only clickable kind, and visibly larger for it. */
+.node[data-kind='stage'] {
+  width: 250px;
+  min-height: 96px;
+  padding: var(--sp-4);
+  border-left-width: 4px;
+}
+
+.node[data-kind='stage'] .label {
+  font-size: var(--text-lg);
+}
+
+.node[data-clickable='true'] {
+  cursor: pointer;
+}
+
+.node[data-clickable='true']:hover,
+.node[data-clickable='true']:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+  border-color: var(--node-accent);
+}
+
+.node[data-clickable='true']:hover .chevron {
+  transform: translateX(3px);
+}
+
+/* A branch. The notch on the leading edge is the visual cue, rather than a
+ * rotated diamond that would make the label unreadable. */
+.node[data-kind='decision'] {
+  background: var(--surface);
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.node[data-kind='decision'] .label::after {
+  content: '';
+}
+
+/* An external system. */
+.node[data-kind='store'] {
+  background: var(--surface-sunk);
+  border-style: solid;
+  border-left-style: dotted;
+  border-left-width: 4px;
+}
+
+/* Data at rest, rather than a step that acts on it. */
+.node[data-kind='artifact'] {
+  background: var(--surface-sunk);
+  border-left-color: var(--rule-strong);
+  box-shadow: none;
+}
+
+.node[data-kind='artifact'] .label {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* An annotation: no card, no handles, no part in any edge. */
+.node[data-kind='note'] {
+  width: 250px;
+  min-height: 0;
+  padding: 0 0 0 var(--sp-3);
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--rule-strong);
+  border-radius: 0;
+  box-shadow: none;
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  color: var(--ink-dim);
+}
+
+.handle {
+  opacity: 0;
+  pointer-events: none;
+}

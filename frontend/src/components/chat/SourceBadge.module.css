@@ -1,0 +1,26 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface-sunk);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+/* The icon carries the distinction as well as the colour, so the badge does
+ * not depend on hue alone. */
+.badge[data-source='rag'] {
+  color: var(--stage-retrieval);
+  border-color: color-mix(in srgb, var(--stage-retrieval) 35%, var(--rule));
+}
+
+.badge[data-source='internet'] {
+  color: var(--stage-ingestion);
+  border-color: color-mix(in srgb, var(--stage-ingestion) 35%, var(--rule));
+}

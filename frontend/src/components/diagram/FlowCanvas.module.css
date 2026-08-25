@@ -1,0 +1,35 @@
+.canvas {
+  width: 100%;
+  /* React Flow measures its container; without an explicit height the
+   * canvas renders zero pixels tall. */
+  height: var(--canvas-height, 460px);
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.canvas :global(.react-flow__controls) {
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.canvas :global(.react-flow__controls-button) {
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  fill: var(--ink-dim);
+}
+
+.canvas :global(.react-flow__controls-button):hover {
+  background: var(--paper);
+}
+
+.canvas :global(.react-flow__attribution) {
+  background: transparent;
+  font-size: 10px;
+}
+
+.canvas :global(.react-flow__edge-text) {
+  font-family: var(--font-mono);
+}

@@ -1,0 +1,29 @@
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-8) var(--sp-5);
+  text-align: center;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.body {
+  color: var(--ink-dim);
+  max-width: 44ch;
+}
+
+.link {
+  margin-top: var(--sp-2);
+  font-size: var(--text-sm);
+  color: var(--stage-retrieval);
+}

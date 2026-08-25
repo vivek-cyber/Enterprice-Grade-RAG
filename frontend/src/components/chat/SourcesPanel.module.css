@@ -1,0 +1,39 @@
+.panel {
+  margin-top: var(--sp-3);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--sp-3);
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+  list-style: none;
+  padding: var(--sp-1) 0;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  color: var(--ink);
+}
+
+.chevron {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.panel[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.list {
+  list-style: none;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+}

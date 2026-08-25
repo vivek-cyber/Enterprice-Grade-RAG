@@ -1,8 +1,15 @@
 # Streamlit provides the local UI/dashboard layer for running ingestion workflows.
 streamlit
 
-# LangGraph will orchestrate future retrieval and agent workflows.
+# LangGraph orchestrates the retrieval/conversation agent workflow.
 langgraph
+
+# Chat model integrations for the agent: Groq (free-tier dev) and Anthropic (production).
+langchain-groq
+langchain-anthropic
+
+# Tavily gives the agent's converse node a web search tool.
+langchain-tavily
 
 # Logfire provides observability, traces, and instrumentation for production debugging.
 logfire
@@ -30,3 +37,12 @@ qdrant-client
 
 # sentence-transformers runs Nomic Embed Text v1.5 locally (768-dim, offline, no rate limits).
 sentence-transformers
+
+# FastAPI serves the web UI's HTTP API (chat endpoint + the built frontend).
+fastapi
+
+# uvicorn is the ASGI server that runs the FastAPI app (scripts/serve.py).
+uvicorn
+
+# python-dotenv loads .env for the CLI scripts and the API server.
+python-dotenv

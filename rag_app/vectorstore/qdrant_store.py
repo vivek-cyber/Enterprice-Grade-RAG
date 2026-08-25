@@ -176,10 +176,12 @@ def _to_qdrant_filter(filters: MetadataFilter | None) -> qdrant_models.Filter | 
     Returns None for an absent or empty filter so the caller sends no filter
     at all rather than an empty one, which Qdrant would still evaluate.
 
-    Filtered search does not require a payload index, but Qdrant can only take
-    its fast path when one exists. At this corpus size the difference is
-    negligible; add payload indexes on the fields you filter by before the
-    collection grows.
+    On Qdrant Cloud, filtering on a field with no payload index is not just
+    slow -- it's rejected outright with a 400 ("Index required but not
+    found"). ensure_collection() creates one for every field in
+    indexed_fields when a collection is first created; filtering on a field
+    outside that list against an existing collection needs an index added
+    first via QdrantClient.create_payload_index().
     """
 
     if filters is None or filters.is_empty():

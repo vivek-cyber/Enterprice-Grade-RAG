@@ -35,12 +35,17 @@ REQUIRED_README_DIRS = [
     PROJECT_ROOT / "rag_app" / "ingestion",
     PROJECT_ROOT / "rag_app" / "vectorstore",
     PROJECT_ROOT / "rag_app" / "retrieval",
+    PROJECT_ROOT / "rag_app" / "agent",
+    PROJECT_ROOT / "rag_app" / "api",
 ]
 
 # Directories under rag_app/ whose contents are documented by an ancestor's
 # README rather than one of their own, so the "undocumented package" scan
 # below should not warn about them.
 DOCUMENTED_BY_ANCESTOR = {
+    # rag_app/agent/nodes/ holds one node function per file; the graph and
+    # each node's role are documented in rag_app/agent/README.md instead.
+    PROJECT_ROOT / "rag_app" / "agent" / "nodes",
     PROJECT_ROOT / "rag_app" / "ingestion" / "parser",
     PROJECT_ROOT / "rag_app" / "ingestion" / "chunking",
     PROJECT_ROOT / "rag_app" / "ingestion" / "cleaners",

@@ -8,13 +8,23 @@ no API keys or per-request costs for embedding.
 
 ## Status
 
-**Ingestion** and **dense retrieval** are built and tested (see
-`rag_app/ingestion/`, `rag_app/vectorstore/`, `rag_app/retrieval/`,
-`scripts/ingest.py`, `scripts/query.py`). Answer generation (an LLM turning
-retrieved chunks into an answer) and the LangGraph-based agent workflow are
-not implemented yet. The generation stage is planned to run on a free Groq
-model during development, with a swap to an Anthropic model as the intended
-production/final backend once the project reaches that stage.
+**Ingestion**, **dense retrieval**, and a first **LangGraph agent** are built
+and tested (see `rag_app/ingestion/`, `rag_app/vectorstore/`,
+`rag_app/retrieval/`, `rag_app/agent/`, `scripts/ingest.py`,
+`scripts/query.py`, `scripts/chat.py`). The agent classifies each message as
+technical (answered from the ingested corpus via retrieval, falling back to
+a web search via the conversation node if nothing relevant is found) or
+conversational (answered via chat history plus a web search tool), then
+generates the final reply with an LLM. It runs on a free Groq model during
+development, with a swap to an Anthropic model as the intended
+production/final backend (`LLM_PROVIDER=anthropic`) once the project reaches
+that stage.
+
+A **web UI** sits on top of all of it (`rag_app/api/`, `frontend/`,
+`scripts/serve.py`): a home page offering the two things you can do with the
+project, an interactive diagram of the pipeline where each stage opens a page
+explaining its internals, and a chat page that drives the same agent and shows
+the retrieved passages behind every answer.
 
 ## How it fits together
 
@@ -32,6 +42,26 @@ rag_app/ingestion/pipeline.py   ingest_folder()          rag_app/retrieval/dense
         +-- checkpoint.py         per-file cache so a crash doesn't reparse finished files
         +-- embeddings/            EmbeddingProvider implementations (Nomic, fallback chain)
         `-- ../vectorstore/         VectorStore implementations (Qdrant) -- shared by both sides
+
+scripts/chat.py               CLI entrypoint (chat)
+        |
+        v
+rag_app/agent/graph.py   build_agent_graph()
+        |
+        +-- nodes/reader.py      classify query: technical or conversational
+        +-- nodes/retrieve.py    technical path -- wraps retrieval/dense.py; falls back to converse.py if nothing is found
+        +-- nodes/converse.py    conversational path, and retrieve's empty-result fallback -- chat history + web search
+        `-- nodes/format_reply.py   generation step -- LLM turns collected info into the reply
+
+scripts/serve.py              CLI entrypoint (web UI + API)
+        |
+        v
+rag_app/api/app.py       create_app() -- builds the retriever + graph once at startup
+        |
+        +-- routes.py            /api/health, /api/sessions, /api/chat
+        +-- agent_runner.py      the only code that invokes the graph
+        +-- sessions.py          per-conversation chat history, in memory
+        `-- ../../frontend/       React app (Vite); built into frontend/dist and served by app.py
 ```
 
 Each stage is a small, swappable piece behind a `Protocol`/ABC
@@ -40,8 +70,8 @@ Each stage is a small, swappable piece behind a `Protocol`/ABC
 types, embedding backends, vector databases, or retrieval strategies (hybrid
 search, reranking) can be added without touching the pipeline orchestration
 in `pipeline.py` or callers of `retrieve()`. See `rag_app/ingestion/README.md`,
-`rag_app/vectorstore/README.md`, and `rag_app/retrieval/README.md` for
-details on each layer.
+`rag_app/vectorstore/README.md`, `rag_app/retrieval/README.md`, and
+`rag_app/agent/README.md` for details on each layer.
 
 ## Setup
 
@@ -108,6 +138,56 @@ with the query task prefix, not the document one -- see
 handled automatically if the collection was created via
 `QdrantVectorStore.ensure_collection()`.
 
+## Chatting with the agent
+
+```bash
+python scripts/chat.py
+python scripts/chat.py --collection rag_documents --verbose
+```
+
+Starts an interactive REPL running the LangGraph agent in `rag_app/agent/`:
+each message is classified as technical (routed to retrieval over the
+Qdrant collection, falling back to the same web-search chat node if
+retrieval finds nothing relevant) or conversational (routed directly to
+that chat node), and an LLM generates the final reply, tagged with whether
+it came from the knowledge base, the internet, or the model alone.
+"Nothing relevant" is decided by `--min-score` (default `0.6` -- chunks
+scoring below this cosine similarity don't count as a match, so a weak
+top-k result triggers the web-search fallback instead of being handed to
+the reply as if it answered the question). Requires `GROQ_API_KEY` and
+`TAVILY_API_KEY` in `.env` (see `.env.example`) in addition to
+`QDRANT_URL`/`QDRANT_API_KEY`. See `rag_app/agent/README.md` for
+how the graph is wired.
+
+## Running the web UI
+
+```bash
+python scripts/serve.py
+```
+
+Serves the API on <http://127.0.0.1:8000> and, once the frontend has been
+built, the UI at the same address. Startup loads the embedding model before
+reporting ready, so the first question is no slower than the rest. Same
+requirements as the chat REPL: `QDRANT_URL`/`QDRANT_API_KEY`, `GROQ_API_KEY`
+and `TAVILY_API_KEY`.
+
+Build the frontend once (Node 20+ required):
+
+```bash
+cd frontend && npm install && npm run build
+```
+
+While working on the frontend, run Vite alongside the API instead — it proxies
+`/api` through to port 8000, so the app behaves identically to production:
+
+```bash
+cd frontend && npm run dev
+```
+
+The API binds to localhost only, and deliberately runs a single worker:
+conversation history lives in that process's memory. See
+`rag_app/api/README.md` for the endpoints and the reasoning.
+
 ## Tests
 
 ```bash
@@ -115,7 +195,7 @@ pytest
 ```
 
 Test layout mirrors `rag_app/`: `tests/ingestion/`, `tests/vectorstore/`,
-`tests/retrieval/`, `tests/scripts/`.
+`tests/retrieval/`, `tests/api/`, `tests/scripts/`.
 
 ## Data
 

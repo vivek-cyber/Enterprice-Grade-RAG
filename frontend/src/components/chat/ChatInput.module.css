@@ -1,0 +1,72 @@
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.composer:focus-within {
+  border-color: var(--rule-strong);
+}
+
+.field {
+  flex: 1;
+  /* Match the send button's height for a single line, with the text centred
+   * inside it -- flex-end alignment keeps the button at the bottom as the
+   * field grows, but without this padding it also drops one line of text to
+   * the bottom of a 44px row. */
+  min-height: 44px;
+  /* Six rows of 24px, plus the padding, before it starts scrolling. */
+  max-height: 164px;
+  padding: 10px 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.field::placeholder {
+  color: var(--ink-faint);
+}
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 44px keeps the target comfortable without a separate hit-area hack. */
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: var(--stage-agent);
+  color: #fff;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.send:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hint {
+  margin-top: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  text-align: right;
+}
