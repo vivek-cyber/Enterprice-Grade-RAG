@@ -63,15 +63,27 @@ export interface DiagramSpec {
   edges: DiagramEdgeSpec[]
 }
 
+/** Every step is explained the same way: what it does, why it has to exist,
+ *  and how it actually works. Three named fields rather than one paragraph,
+ *  because a reader looking for "why is this here at all" should not have to
+ *  hunt for it inside prose, and an author adding a step cannot quietly skip
+ *  the question. Written in plain language -- terms like "chunk", "embedding"
+ *  or "upsert" get defined where they first appear rather than assumed. */
 export interface StageStep {
   /** Matches a node id in the stage's detailDiagram, which is what lets a
    *  click on a diagram node scroll to the prose that explains it. */
   id: string
   title: string
-  /** One to three sentences of architectural prose. */
-  summary: string
-  /** Parameters, guards, failure modes, and the reasoning behind them. */
-  details?: string[]
+  /** What this step does. One or two sentences, no jargon. */
+  what: string
+  /** Why the step is required -- what breaks or goes silently wrong without
+   *  it. This is the field most worth writing carefully. */
+  why: string
+  /** How it works: the mechanism, the parameters, the actual numbers. */
+  how: string
+  /** Extra specifics that are worth knowing but would clutter the three
+   *  answers above -- edge cases, measured values, hard-won gotchas. */
+  notes?: string[]
   /** Repo-relative paths, shown as monospace references. */
   sourceFiles?: string[]
 }

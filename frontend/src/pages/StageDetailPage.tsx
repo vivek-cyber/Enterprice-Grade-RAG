@@ -78,12 +78,19 @@ export function StageDetailPage() {
                 </span>
                 <h2 className={styles.stepTitle}>{step.title}</h2>
               </div>
-              <p className={styles.summary}>{step.summary}</p>
+              <dl className={styles.qa}>
+                <dt className={styles.qaLabel}>What it does</dt>
+                <dd className={styles.qaBody}>{step.what}</dd>
+                <dt className={styles.qaLabel}>Why it&rsquo;s needed</dt>
+                <dd className={styles.qaBody}>{step.why}</dd>
+                <dt className={styles.qaLabel}>How it works</dt>
+                <dd className={styles.qaBody}>{step.how}</dd>
+              </dl>
 
-              {step.details ? (
+              {step.notes ? (
                 <ul className={styles.details}>
-                  {step.details.map((detail) => (
-                    <li key={detail}>{detail}</li>
+                  {step.notes.map((note) => (
+                    <li key={note}>{note}</li>
                   ))}
                 </ul>
               ) : null}
