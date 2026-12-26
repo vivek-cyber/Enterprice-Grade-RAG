@@ -68,38 +68,62 @@ failure on this page is writing one in the other's voice.
 
 ### Summary fields
 
-`intro`, `tagline`, `overview`, node `caption`s, edge `label`s.
+`intro` and `overview` (both `readonly string[]`), plus `tagline`, node `caption`s and
+edge `label`s.
 
-These say what a stage **is** and what shape it has. They are not a glossary. Use the
-technical term plainly and keep moving — a reader who needs "embedding" defined will find
-it in the step that does the embedding, a few inches down the same page. Defining it in
-the summary too costs the summary its pace and says the same thing twice.
+These are written as **technical summary**: confident, precise, addressed to a reader who
+knows the vocabulary. They are not teaching material and they are not a glossary.
 
-So: **strip inline definitions out of summary fields.** The tells are an em-dash aside
-around a term, a colon followed by a definition, or the words "meaning", "that is",
-"a kind of", "a store built to" wrapped around a noun.
+**Structure — two paragraphs, and they have different jobs.**
 
-Before — three definitions crammed into one overview paragraph:
+`intro` and `overview` are arrays with one string per paragraph. Two, by convention:
 
-> It reads each file, splits it into chunks — short passages of a fixed size — and
-> converts every chunk into an embedding: a vector, meaning a list of 768 floating-point
-> numbers, that stands for what the chunk is about. Those vectors are written to a vector
-> database, a store built to find the vectors closest to a given one.
+1. **What it does** — the mechanism, in order, start to finish.
+2. **What is true of it** — the operational properties: where it runs, when it has to run
+   again, what it guarantees, how it behaves when something fails.
 
-After — the same shape, stated once:
+**Register — use the terms, state the specifics, define nothing.**
 
-> It reads each file, splits it into chunks, embeds every chunk, and writes the vectors to
-> the vector store.
+Name a technical property precisely and move on. "Generates a 768-dimensional embedding
+vector for each chunk that captures its semantic meaning" is correct for a summary: it is
+exact, it carries the real number, and it does not stop to explain what a vector is.
+"An embedding: a vector, meaning a list of 768 floating-point numbers" is the same fact
+turned into a lesson, and belongs in `embed.what` instead.
 
-Nothing is lost: "chunk" is defined in the `chunk` step, "embedding" in the `embed` step,
-and the vector store has an entire stage to itself. Before you cut a gloss, confirm the
-term really is explained further down; if it genuinely is not, move the definition into
-the step that owns it rather than leaving it in the summary.
+The distinction is **stating a specific** versus **defining a term**. Specifics belong in
+summaries — dimensionality, the 0.6 cosine floor, the node count. Definitions do not. Do
+not strip a summary of its numbers in the name of removing jargon; that is the failure in
+the opposite direction and it makes the prose vaguer, not clearer.
 
-What a summary should spend its words on instead is the shape a reader cannot get from any
-single step: what runs offline versus per-question, what the stage guarantees, what is
-unusual about it. The last two sentences of the ingestion overview — no network until the
-final write, safe to interrupt — are the model here. Keep that kind of sentence.
+Name properties directly when there is a standard term for them — "fault-tolerant and
+resumable", "runs locally without network access" — then give the one-clause mechanism
+that earns the label.
+
+**The canonical example.** This is the user's own text and the target for every other
+summary on the page:
+
+> Ingestion is a batch process that turns a folder of documents into searchable data. It
+> reads each file, splits the content into smaller chunks, and generates a 768-dimensional
+> embedding vector for each chunk that captures its semantic meaning. These vectors are
+> then stored in a vector database for similarity-based search.
+>
+> The ingestion process runs locally without network access, except for the final write to
+> the vector database. It only needs to be rerun when the source documents change. It is
+> also fault-tolerant and resumable: after each file is successfully processed, its
+> progress is persisted to disk, so if the job is interrupted or crashes, it can resume
+> from the last completed file rather than reprocessing the entire corpus.
+
+Note what it does not do: it never pauses to say what a chunk, an embedding or a vector
+database *is*. It also does not hedge, and it does not chat.
+
+**Still forbidden in a summary:** an inline definition. The tells are an em-dash aside
+wrapped around a term, a colon followed by an explanation of a noun, or the words
+"meaning", "that is", "a kind of", "a store built to". Before cutting one, confirm the
+term really is defined in a detail field further down; if it is not, move the definition
+there rather than dropping it.
+
+`tagline`, `caption`s and edge `label`s are the short form of the same register: a noun
+phrase or a clipped clause, no definitions, specifics welcome.
 
 ### Detail fields
 

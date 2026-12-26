@@ -8,11 +8,22 @@ langgraph
 langchain-groq
 langchain-anthropic
 
+# Gemini is the recommended model for the guardrail rails (rag_app/guardrails):
+# a judge on a separate rate-limit budget from the agent. See that README.
+langchain-google-genai
+
 # Tavily gives the agent's converse node a web search tool.
 langchain-tavily
 
+# NeMo Guardrails runs the agent's input/output safety and groundedness rails
+# (rag_app/guardrails). The chat model is injected from rag_app.agent.llm, so
+# this pulls in no second LLM provider of its own.
+nemoguardrails
+
 # Logfire provides observability, traces, and instrumentation for production debugging.
-logfire
+# The [fastapi] extra pulls in opentelemetry-instrumentation-fastapi, required by
+# logfire.instrument_fastapi() in rag_app/api/app.py.
+logfire[fastapi]
 
 # Docling provides local document conversion for PDFs and office formats with layout-aware structure.
 docling

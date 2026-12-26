@@ -25,10 +25,16 @@ export interface ChatResponse {
   /** Already carries the agent's trailing "_Source: ..._" line. */
   reply: string
   source: InfoSource
-  /** Empty on the conversational and web-search paths. */
+  /** Empty on the conversational and web-search paths, and on a blocked turn. */
   documents: SourceChunk[]
   elapsed_ms: number
   turn: number
+  /**
+   * Names the guardrail that stopped this turn, when one did; null otherwise.
+   * `reply` already carries the refusal, so rendering can ignore this -- it is
+   * here so a refusal can be styled differently from an answer.
+   */
+  guardrail_block?: string | null
 }
 
 export interface NewSessionResponse {

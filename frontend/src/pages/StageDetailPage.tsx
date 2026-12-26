@@ -47,7 +47,11 @@ export function StageDetailPage() {
             Stage {index + 1} of {STAGE_ORDER.length}
           </span>
           <h1 className={styles.title}>{stage.title}</h1>
-          <p className={styles.overview}>{stage.overview}</p>
+          <div className={styles.overview}>
+            {stage.overview.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
         </header>
 
         <FlowCanvas

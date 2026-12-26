@@ -11,13 +11,20 @@ from rag_app.agent.nodes.reader import reader_node
 
 
 def _mock_reader_model(
-    *, label: str, standalone_query: str
+    *, label: str, standalone_query: str, wants_web_search: bool = False
 ) -> tuple[MagicMock, MagicMock]:
-    """Build a (base_model, structured_model) pair wired the way reader_node expects."""
+    """Build a (base_model, structured_model) pair wired the way reader_node expects.
+
+    wants_web_search must be set explicitly: a bare MagicMock attribute is
+    truthy, which would silently route every mocked turn to the web-search
+    branch.
+    """
 
     structured_model = MagicMock()
     structured_model.invoke.return_value = MagicMock(
-        label=label, standalone_query=standalone_query
+        label=label,
+        standalone_query=standalone_query,
+        wants_web_search=wants_web_search,
     )
     base_model = MagicMock()
     base_model.with_structured_output.return_value = structured_model
@@ -36,7 +43,12 @@ class ReaderNodeTests(unittest.TestCase):
             update = reader_node({"query": "what is a mutex"})
 
         self.assertEqual(
-            {"reader": "technical", "standalone_query": "what is a mutex"}, update
+            {
+                "reader": "technical",
+                "standalone_query": "what is a mutex",
+                "wants_web_search": False,
+            },
+            update,
         )
 
     def test_conversational_label_passes_through(self) -> None:
@@ -108,6 +120,24 @@ class ReaderNodeTests(unittest.TestCase):
         sent_messages = structured_model.invoke.call_args[0][0]
         self.assertIn(history[0], sent_messages)
         self.assertIn(history[1], sent_messages)
+
+    def test_an_explicit_search_request_is_reported(self) -> None:
+        """The graph routes on this, so it has to survive the node boundary."""
+
+        base_model, _ = _mock_reader_model(
+            label="technical",
+            standalone_query="how do CronJobs schedule work",
+            wants_web_search=True,
+        )
+
+        with patch(
+            "rag_app.agent.nodes.reader.get_chat_model", return_value=base_model
+        ):
+            update = reader_node(
+                {"query": "search the internet: how do CronJobs schedule work"}
+            )
+
+        self.assertTrue(update["wants_web_search"])
 
 
 if __name__ == "__main__":

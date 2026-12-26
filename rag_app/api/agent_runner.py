@@ -1,10 +1,10 @@
 """The single place the API touches the LangGraph agent.
 
 Everything here mirrors the per-turn pattern in `scripts/chat.py`: build the
-retriever and compile the graph once, then invoke the graph per turn and
-carry only `chat_history` forward. Routes depend on the `TurnRunner`
-Protocol rather than this class, so tests can substitute a fake without a
-Qdrant connection or an embedding model.
+retriever and compile the graph once, then run the graph per turn (via
+`stream_and_log`) and carry only `chat_history` forward. Routes depend on the
+`TurnRunner` Protocol rather than this class, so tests can substitute a fake
+without a Qdrant connection or an embedding model.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from langchain_core.messages import BaseMessage
 
 from rag_app.agent.graph import build_agent_graph
 from rag_app.agent.state import AgentState, InfoSource
+from rag_app.agent.streaming import stream_and_log
 from rag_app.api.config import ApiSettings
 from rag_app.retrieval import DenseRetriever, RetrievedChunk, build_query_embedder
 from rag_app.vectorstore.qdrant_store import QdrantVectorStore
@@ -30,6 +31,9 @@ class TurnResult:
     source: InfoSource
     documents: list[RetrievedChunk] = field(default_factory=list)
     chat_history: list[BaseMessage] = field(default_factory=list)
+    # Name of the guardrail that stopped this turn, None when none did. The
+    # reply is already the refusal in that case -- this only says why.
+    guardrail_block: str | None = None
 
 
 class TurnRunner(Protocol):
@@ -74,30 +78,45 @@ class AgentRunner:
                 logfire.warn("warm_up failed: {error}", error=str(exc))
 
     def run_turn(self, *, query: str, chat_history: list[BaseMessage]) -> TurnResult:
-        """Invoke the graph for one turn.
+        """Run the graph for one turn, logging the state after every step.
 
         Blocking, and slow enough to matter (embedding + Qdrant + one or more
         LLM calls) -- callers must run this in a worker thread rather than on
         the event loop.
+
+        Runs the graph through `stream_and_log` rather than `.invoke()` so the
+        merged state after each graph step is logged to Logfire, nested under
+        the `api.run_turn` span. The returned value is still the end state, so
+        everything below is unchanged from the `.invoke()` version.
         """
 
         with logfire.span("api.run_turn"):
             # Only chat_history carries over between turns -- the reader's
             # classification, retrieved documents and source tag all start
             # fresh, exactly as in the CLI REPL.
-            state: AgentState = self._graph.invoke(
-                {"query": query, "chat_history": chat_history}
+            state: AgentState = stream_and_log(
+                self._graph, {"query": query, "chat_history": chat_history}
             )
+
             documents = list(state.get("documents") or [])
+            guardrail_block = state.get("guardrail_block")
             logfire.info(
-                "run_turn: answered from {source} with {doc_count} document(s)",
+                "run_turn: answered from {source} with {doc_count} document(s)"
+                "{guardrail}",
                 source=state.get("source", "llm"),
                 doc_count=len(documents),
+                guardrail=(
+                    "" if not guardrail_block else f" (blocked by {guardrail_block})"
+                ),
             )
 
         return TurnResult(
             reply=state["reply"],
             source=state.get("source", "llm"),
-            documents=documents,
+            # A blocked turn has no sources to show: guard_input ends the
+            # turn before retrieval runs, and a reply guard_output rejected
+            # must not ship the chunks it was built from either.
+            documents=[] if guardrail_block else documents,
             chat_history=state["chat_history"],
+            guardrail_block=guardrail_block,
         )

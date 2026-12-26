@@ -28,6 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from rag_app.agent.graph import build_agent_graph  # noqa: E402
 from rag_app.agent.state import AgentState  # noqa: E402
+from rag_app.agent.streaming import stream_and_log  # noqa: E402
 from rag_app.retrieval import DenseRetriever, build_query_embedder  # noqa: E402
 from rag_app.vectorstore.qdrant_store import QdrantVectorStore  # noqa: E402
 
@@ -106,7 +107,15 @@ def main() -> int:
         # (reader's classification, retrieved documents, the source tag,
         # etc.) starts fresh each turn rather than dragging along whatever
         # the previous, unrelated question happened to leave behind.
-        state: AgentState = graph.invoke({"query": query, "chat_history": chat_history})
+        #
+        # stream_and_log streams the graph a step at a time and logs the
+        # state after each one (Logfire "graph: state now has ..." lines,
+        # visible on the console with --verbose); the return value is the
+        # same end state graph.invoke() would have given.
+        with logfire.span("cli.turn", query=query):
+            state: AgentState = stream_and_log(
+                graph, {"query": query, "chat_history": chat_history}
+            )
         chat_history = state["chat_history"]
         print(f"\nagent> {state['reply']}\n")
 

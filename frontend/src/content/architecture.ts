@@ -36,8 +36,10 @@ const ingestion: ArchitectureStage = {
   id: 'ingestion',
   title: 'Ingestion',
   tagline: 'files to embedded chunks',
-  overview:
-    'Ingestion is the batch job that turns a folder of documents into something searchable. It reads each file, splits it into chunks, embeds every chunk, and writes the vectors to the vector store. Everything but that final write runs on this machine with no network involved, and the whole job only has to run when the documents change. It is also built to be interrupted: every finished file is saved to disk as it goes, so a run that crashes or is killed picks up where it stopped instead of starting the whole corpus again.',
+  overview: [
+    'Ingestion is a batch process that turns a folder of documents into searchable data. It reads each file, splits the content into smaller chunks, and generates a 768-dimensional embedding vector for each chunk that captures its semantic meaning. These vectors are then stored in a vector database for similarity-based search.',
+    'The ingestion process runs locally without network access, except for the final write to the vector database. It only needs to be rerun when the source documents change. It is also fault-tolerant and resumable: after each file is successfully processed, its progress is persisted to disk, so if the job is interrupted or crashes, it can resume from the last completed file rather than reprocessing the entire corpus.',
+  ],
   steps: [
     {
       id: 'discover',
@@ -189,8 +191,10 @@ const vectorstore: ArchitectureStage = {
   id: 'vectorstore',
   title: 'Vector store',
   tagline: 'where the vectors live',
-  overview:
-    'A deliberately thin wrapper around Qdrant, exposing only four operations: make sure a collection exists, upsert points into it, search it, delete from it. Both Ingestion and Retrieval talk to this wrapper rather than to Qdrant directly, so swapping the vector database later means writing one new implementation instead of rewriting two stages.',
+  overview: [
+    'The vector store is a deliberately thin abstraction layer over the vector database. It exposes exactly four operations — ensure a collection exists, upsert points into it, search it, and delete from it — behind a single Protocol that both Ingestion and Retrieval are written against.',
+    'Neither stage imports Qdrant directly, which keeps all database-specific code behind one boundary. Adopting a different vector database means writing one new implementation of that Protocol rather than rewriting two stages, and the test suite can substitute a fake implementation at no cost.',
+  ],
   steps: [
     {
       id: 'protocol',
@@ -273,8 +277,10 @@ const retrieval: ArchitectureStage = {
   id: 'retrieval',
   title: 'Retrieval',
   tagline: 'question to ranked chunks',
-  overview:
-    'Retrieval is Ingestion run backwards, and it is dense: the same model embeds a question instead of a document, and the vector store is searched for the nearest vectors instead of written to. The interesting part is what sits between the search and the result — fetching extra candidates, limiting how much any one document can contribute, and a minimum similarity score that makes "nothing here matches" an answer the system is allowed to give.',
+  overview: [
+    'Retrieval is Ingestion run in reverse. The same model embeds an incoming question rather than a document, and the vector database is searched for the nearest vectors rather than written to. Because the match is computed over embeddings rather than keywords, a question can retrieve the passage that answers it even when the two share no vocabulary.',
+    'The substantive work sits between the search and the result. The retriever over-fetches candidates, caps how many chunks any single source document may contribute, and discards everything below a minimum cosine similarity of 0.6. That floor is what makes an empty result meaningful: "nothing here matches" becomes an outcome the agent can act on rather than a near-miss dressed up as an answer.',
+  ],
   steps: [
     {
       id: 'guard',
@@ -359,9 +365,23 @@ const agent: ArchitectureStage = {
   id: 'agent',
   title: 'Agent',
   tagline: 'routing and the written answer',
-  overview:
-    'A LangGraph state machine that works out, for each message, whether to answer from the ingested documents or simply hold a conversation, and falls back to a live web search when the documents turn up nothing. Four nodes, two branch points, and one thing that survives from message to message: the conversation history.',
+  overview: [
+    'The agent is a LangGraph state machine that determines, for each incoming message, whether to answer from the ingested documents or to hold an ordinary conversation. A safety check screens the message first; a reader then rewrites it into a standalone question and classifies it, retrieval and a passage check handle technical questions, a conversational node handles everything else, a formatter composes the reply, and a second safety check screens it before it is shown.',
+    'When retrieval returns nothing, or nothing that answers the question, the graph falls back to a live web search rather than answering unaided, and every reply is tagged with the source its information came from. One piece of state survives from message to message: the conversation history.',
+  ],
   steps: [
+    {
+      id: 'guard_input',
+      title: 'Screen the message',
+      what: 'A guardrail (a safety check that can stop a turn) judges the incoming message before anything else touches it. A blocked message gets a refusal and the turn ends.',
+      why: 'A message that tries to override the assistant\'s instructions should not be acted on at all: not searched for, not sent to the web, not answered.',
+      how: 'NeMo Guardrails asks a model whether the message breaks the input policy. The blocked text is replaced with a placeholder in the history, so it cannot slip into a later prompt.',
+      notes: [
+        'Technical and security questions are explicitly allowed. The policy targets misuse of the assistant, not the subjects in the documents.',
+        'If the check itself fails, the turn is let through unless RAG_GUARDRAILS_FAIL_CLOSED is true.',
+      ],
+      sourceFiles: ['rag_app/agent/nodes/guard_input.py', 'rag_app/guardrails/rails.py'],
+    },
     {
       id: 'reader',
       title: 'Rewrite and classify, in one call',
@@ -395,10 +415,18 @@ const agent: ArchitectureStage = {
       sourceFiles: ['rag_app/agent/graph.py'],
     },
     {
+      id: 'grade',
+      title: 'Check the passages answer the question',
+      what: 'Asks a model whether the retrieved chunks can answer the question, and diverts to a web search if they cannot.',
+      why: 'A chunk can clear the similarity floor and still not contain what was asked. Without this check the turn ended with "the documents do not cover it" while a web search sat unused.',
+      how: 'One structured yes-or-no call that reads at most 4000 characters of the retrieved text. On "no" the chunks are dropped, so they are not shown as sources.',
+      sourceFiles: ['rag_app/agent/nodes/grade_context.py'],
+    },
+    {
       id: 'converse',
       title: 'Converse, with a search tool',
       what: 'Answers from the conversation history, first calling a Tavily web search if the question needs facts it does not already have.',
-      why: 'It is where both branches that are not answered from the documents end up — ordinary small talk and failed retrieval alike — and it treats them identically, so there is only one path that has to be right.',
+      why: 'It is where every turn not answered from the documents ends up — small talk, a request to search the web, and failed retrieval alike — and it treats them identically, so there is only one path that has to be right.',
       how: 'When the model calls the search tool, the results are deliberately not appended to the running tool-call trace. The node starts a fresh message list and passes the results in as a system message instead.',
       notes: [
         'That workaround exists because some Groq models keep calling the tool over and over for as long as they can see an open tool trajectory to continue — even when the tools have been unbound. Starting a clean message list removes the thing they were continuing.',
@@ -409,52 +437,71 @@ const agent: ArchitectureStage = {
     {
       id: 'format',
       title: 'Write the answer',
-      what: 'Turns whatever material was collected into the final reply, tags it with where the information came from, and adds both messages to the history for next time.',
+      what: 'Turns whatever material was collected into the final reply, and tags it with where the information came from.',
       why: 'An answer from the knowledge base, an answer from a web search, and an answer from the model alone are three genuinely different things with three different levels of trust attached. Presenting them identically would hide that from the reader, so the reply always says which one it is.',
       how: 'The node is instructed to work only from the material it was handed, and to say plainly when that material does not actually answer the question rather than filling the gap from memory.',
       sourceFiles: ['rag_app/agent/nodes/format_reply.py'],
+    },
+    {
+      id: 'guard_output',
+      title: 'Screen the reply and remember the turn',
+      what: 'Checks the finished reply before it is shown, then adds both messages to the history for next time.',
+      why: 'The reply can be unsafe, or can invent details the documents never said. Saving history only after this check means what is stored is what the user actually saw.',
+      how: 'One guardrail call checks the reply for unsafe content. For answers built from the documents, a second compares it with the retrieved chunks and blocks contradictions or made-up specifics.',
+      sourceFiles: ['rag_app/agent/nodes/guard_output.py', 'rag_app/guardrails/rails.py'],
     },
     {
       id: 'llm',
       title: 'One place that knows the provider',
       what: 'Gives every node a single factory to ask for its chat model, instead of each one building its own.',
       why: 'Groq runs the free tier used during development and Anthropic is the production choice. Keeping that decision in one file means switching between them is a single environment variable rather than an edit in every node.',
-      how: 'The factory reads the LLM_PROVIDER environment variable — Groq unless it says otherwise — and returns the configured chat model, with GROQ_MODEL and ANTHROPIC_MODEL naming the exact model on each side. No other file in the project imports a provider SDK.',
+      how: 'The factory reads the LLM_PROVIDER environment variable — Groq unless it says otherwise — and returns the configured chat model, with GROQ_MODEL, ANTHROPIC_MODEL and GEMINI_MODEL naming the exact model. The guardrails can be pointed at a different provider, such as Gemini, with RAG_GUARDRAILS_LLM_PROVIDER. No other file in the project imports a provider SDK.',
       sourceFiles: ['rag_app/agent/llm.py'],
     },
   ],
   detailDiagram: {
     nodes: [
       { id: 'question', label: 'Message', caption: 'plus the conversation history', kind: 'artifact', position: at(0, 0) },
-      { id: 'llm', label: 'Groq or Anthropic', caption: 'one factory, one env var', kind: 'store', position: at(1, 0) },
-      { id: 'reader', label: 'reader', caption: 'rewrite to standalone · classify', kind: 'step', position: at(0, 1) },
-      { id: 'route1', label: 'Technical?', caption: 'answerable from the corpus', kind: 'decision', position: at(0, 2) },
-      { id: 'retrieve', label: 'retrieve', caption: 'search the standalone question, limit 5', kind: 'step', accent: 'retrieval', position: at(0, 3) },
-      { id: 'route2', label: 'Found anything?', caption: 'zero chunks means a miss', kind: 'decision', position: at(0, 4) },
-      { id: 'converse', label: 'converse', caption: 'history plus a web search', kind: 'step', position: at(1, 4) },
-      { id: 'tavily', label: 'Tavily', explainedBy: 'converse', caption: 'one search hop', kind: 'store', position: at(2, 4) },
-      { id: 'format', label: 'format_reply', caption: 'writes the answer · tags its source', kind: 'step', position: at(0, 5) },
-      { id: 'answer', label: 'Answer', caption: 'knowledge base · web · model alone', kind: 'artifact', position: at(0, 6) },
+      { id: 'llm', label: 'Chat model', caption: 'Groq · Anthropic · Gemini', kind: 'store', position: at(1, 2) },
+      { id: 'guard_input', label: 'guard_input', caption: 'safety check on the message', kind: 'decision', position: at(0, 1) },
+      { id: 'refusal', label: 'Refusal', caption: 'the turn ends here', explainedBy: 'guard_input', kind: 'artifact', position: at(1, 1) },
+      { id: 'reader', label: 'reader', caption: 'rewrite to standalone · classify', kind: 'step', position: at(0, 2) },
+      { id: 'route1', label: 'Technical?', caption: 'answerable from the corpus', kind: 'decision', position: at(0, 3) },
+      { id: 'retrieve', label: 'retrieve', caption: 'search the standalone question, limit 5', kind: 'step', accent: 'retrieval', position: at(0, 4) },
+      { id: 'route2', label: 'Found anything?', caption: 'zero chunks means a miss', kind: 'decision', position: at(0, 5) },
+      { id: 'grade', label: 'grade_context', caption: 'do the chunks answer it?', kind: 'decision', position: at(0, 6) },
+      { id: 'converse', label: 'converse', caption: 'history plus a web search', kind: 'step', position: at(1, 5) },
+      { id: 'tavily', label: 'Tavily', explainedBy: 'converse', caption: 'one search hop', kind: 'store', position: at(2, 5) },
+      { id: 'format', label: 'format_reply', caption: 'writes the answer · tags its source', kind: 'step', position: at(0, 7) },
+      { id: 'guard_output', label: 'guard_output', caption: 'safety and fact check · saves history', kind: 'step', position: at(0, 8) },
+      { id: 'answer', label: 'Answer', caption: 'knowledge base · web · model alone', kind: 'artifact', position: at(0, 9) },
     ],
     edges: [
-      { id: 'a1', source: 'question', target: 'reader' },
-      { id: 'a2', source: 'llm', target: 'reader', label: 'every node', variant: 'cached', sourceHandle: 'left', targetHandle: 'right' },
+      { id: 'a0', source: 'question', target: 'guard_input' },
+      { id: 'a1', source: 'guard_input', target: 'reader', label: 'allowed' },
+      { id: 'a12', source: 'guard_input', target: 'refusal', label: 'blocked', variant: 'conditional', sourceHandle: 'right', targetHandle: 'left' },
+      { id: 'a2', source: 'llm', target: 'reader', label: 'model calls', variant: 'cached', sourceHandle: 'left', targetHandle: 'right' },
       { id: 'a3', source: 'reader', target: 'route1' },
       { id: 'a4', source: 'route1', target: 'retrieve', label: 'technical', variant: 'conditional' },
-      { id: 'a5', source: 'route1', target: 'converse', label: 'conversational', variant: 'conditional', sourceHandle: 'right', targetHandle: 'top' },
+      { id: 'a5', source: 'route1', target: 'converse', label: 'chat or web request', variant: 'conditional', sourceHandle: 'right', targetHandle: 'top' },
       { id: 'a6', source: 'retrieve', target: 'route2' },
-      { id: 'a7', source: 'route2', target: 'format', label: 'chunks found' },
+      { id: 'a7', source: 'route2', target: 'grade', label: 'chunks found' },
       { id: 'a8', source: 'route2', target: 'converse', label: 'nothing above the floor', variant: 'fallback', sourceHandle: 'right', targetHandle: 'left' },
+      { id: 'a13', source: 'grade', target: 'format', label: 'answers it' },
+      { id: 'a14', source: 'grade', target: 'converse', label: 'does not', variant: 'fallback', sourceHandle: 'right', targetHandle: 'bottom' },
       { id: 'a9', source: 'converse', target: 'tavily', sourceHandle: 'right', targetHandle: 'left' },
       { id: 'a10', source: 'converse', target: 'format', sourceHandle: 'bottom', targetHandle: 'right' },
-      { id: 'a11', source: 'format', target: 'answer' },
+      { id: 'a11', source: 'format', target: 'guard_output' },
+      { id: 'a15', source: 'guard_output', target: 'answer' },
     ],
   },
 }
 
 export const ARCHITECTURE: ArchitectureContent = {
-  intro:
-    'This is a RAG pipeline: retrieval-augmented generation, where the model answers from passages pulled out of your own documents rather than from memory alone. Documents come in along one path and questions along another, and the two meet at the vector store in the middle. Everything on the top row runs once, offline, whenever the documents change. Everything below it runs again each time somebody asks a question. Open any stage to read what happens inside it, step by step.',
+  intro: [
+    'This is a retrieval-augmented generation pipeline: the model answers from passages retrieved out of your own documents rather than from its training data alone. Documents enter along one path and questions along another, and the two paths meet at the vector store in the middle.',
+    'The two run on different schedules. Everything on the top row is offline work, executed once whenever the source documents change. Everything below it runs again on every question. Open any stage to read what happens inside it, step by step.',
+  ],
   highLevel: {
     nodes: [
       { id: 'docs', label: 'Documents', caption: 'PDF · DOCX · PPTX · HTML · TXT', kind: 'artifact', accent: 'ingestion', position: { x: 0, y: 0 } },

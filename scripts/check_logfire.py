@@ -29,8 +29,11 @@ _NODES_DIR = PROJECT_ROOT / "rag_app" / "agent" / "nodes"
 # inside their build_*_node() factory -- ast.walk() below finds a function
 # by name regardless of nesting depth, so that's transparent here.
 REQUIRED_NODE_FUNCTIONS: list[tuple[Path, str]] = [
+    (_NODES_DIR / "guard_input.py", "guard_input_node"),
+    (_NODES_DIR / "guard_output.py", "guard_output_node"),
     (_NODES_DIR / "reader.py", "reader_node"),
     (_NODES_DIR / "retrieve.py", "retrieve_node"),
+    (_NODES_DIR / "grade_context.py", "grade_context_node"),
     (_NODES_DIR / "converse.py", "converse_node"),
     (_NODES_DIR / "format_reply.py", "format_reply_node"),
 ]

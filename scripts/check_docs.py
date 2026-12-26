@@ -37,6 +37,7 @@ REQUIRED_README_DIRS = [
     PROJECT_ROOT / "rag_app" / "retrieval",
     PROJECT_ROOT / "rag_app" / "agent",
     PROJECT_ROOT / "rag_app" / "api",
+    PROJECT_ROOT / "rag_app" / "guardrails",
 ]
 
 # Directories under rag_app/ whose contents are documented by an ancestor's

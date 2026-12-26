@@ -42,12 +42,13 @@ raised).
 
 ## Two things to preserve when editing
 
-**`graph.invoke()` must not run on the event loop.** It is synchronous and
-takes seconds. Called directly inside an `async def` handler it blocks the
-entire process for the duration of the turn — the health check stops
-answering and every other request queues behind it. `routes.chat` runs it
-through `run_in_threadpool`, which also leaves session bookkeeping on the
-loop thread where it needs no locking of its own. The per-session
+**The agent turn must not run on the event loop.** `AgentRunner.run_turn`
+streams the graph; it is synchronous and takes seconds. Called directly
+inside an `async def` handler it blocks the entire process for the duration
+of the turn — the health check stops answering and every other request
+queues behind it. `routes.chat` runs it through `run_in_threadpool`, which
+also leaves session bookkeeping on the loop thread where it needs no locking
+of its own. The per-session
 `asyncio.Lock` is separate, and stops two rapid submits in one tab from
 interleaving reads and writes of the same history.
 

@@ -82,6 +82,11 @@ class ChatResponse(BaseModel):
     documents: list[SourceChunk] = []
     elapsed_ms: int
     turn: int
+    # Names the guardrail that stopped this turn, when one did; null
+    # otherwise. `reply` already carries the refusal, so a client can ignore
+    # this field entirely -- it is here so the UI can style a refusal
+    # differently from an answer, and so blocks are visible in API logs.
+    guardrail_block: str | None = None
 
 
 class NewSessionResponse(BaseModel):

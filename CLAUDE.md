@@ -11,10 +11,10 @@ in your own documents). Python backend, React chat frontend. Start with
 | `rag_app/ingestion/` | Parse (Docling), clean, chunk and embed documents (local Nomic model) |
 | `rag_app/vectorstore/` | Qdrant storage (default collection `rag_documents`) |
 | `rag_app/retrieval/` | Dense (meaning-based) search |
-| `rag_app/agent/` | LangGraph agent; model choice is in `llm.py` |
+| `rag_app/agent/` | LangGraph agent; model choice is in `llm.py`, step logging in `streaming.py` |
 | `rag_app/guardrails/` | NeMo Guardrails checks on input and output |
 | `rag_app/api/` | FastAPI server; also serves the built frontend |
-| `frontend/` | React + Vite app |
+| `frontend/` | React + Vite app; the Architecture page text is in `src/content/architecture.ts`, so update it when the agent flow changes |
 | `scripts/` | `ingest.py`, `query.py`, `chat.py`, `serve.py` |
 | `DATA/true_data/` | Real documents to search; `DATA/noisy_data/` is filler for scale tests |
 

@@ -28,7 +28,12 @@
   font-size: var(--text-xl);
 }
 
+/* See the note on .overview in StageDetailPage.module.css: gap rather than
+ * paragraph margins, which the global reset clears. */
 .intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   color: var(--ink-dim);
 }
 

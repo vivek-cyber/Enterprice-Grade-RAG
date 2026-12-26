@@ -1,12 +1,12 @@
 """HTTP endpoints for the chat UI.
 
-The one thing to preserve when editing this module: `graph.invoke()` is
-synchronous and takes seconds. Calling it directly inside an `async def`
-handler blocks the event loop for the whole turn, which stalls every other
-request in the process (including the health check) and looks exactly like a
-deadlock. It runs in a worker thread via `run_in_threadpool` instead, which
-also keeps session bookkeeping on the loop thread where it needs no locking
-of its own.
+The one thing to preserve when editing this module: running the agent turn
+(`AgentRunner.run_turn`, which streams the graph) is synchronous and takes
+seconds. Calling it directly inside an `async def` handler blocks the event
+loop for the whole turn, which stalls every other request in the process
+(including the health check) and looks exactly like a deadlock. It runs in a
+worker thread via `run_in_threadpool` instead, which also keeps session
+bookkeeping on the loop thread where it needs no locking of its own.
 """
 
 from __future__ import annotations
@@ -100,10 +100,16 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
             session.turns += 1
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             logfire.info(
-                "chat: {source} reply in {elapsed_ms}ms with {doc_count} source(s)",
+                "chat: {source} reply in {elapsed_ms}ms with {doc_count} source(s)"
+                "{guardrail}",
                 source=result.source,
                 elapsed_ms=elapsed_ms,
                 doc_count=len(result.documents),
+                guardrail=(
+                    ""
+                    if not result.guardrail_block
+                    else f" (blocked by {result.guardrail_block})"
+                ),
             )
 
     return ChatResponse(
@@ -113,4 +119,5 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
         documents=[SourceChunk.from_chunk(chunk) for chunk in result.documents],
         elapsed_ms=elapsed_ms,
         turn=session.turns,
+        guardrail_block=result.guardrail_block,
     )

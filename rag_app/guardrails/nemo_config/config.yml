@@ -1,0 +1,36 @@
+# NeMo Guardrails configuration for the RAG assistant.
+#
+# `models` is deliberately empty: the chat model is injected in Python by
+# `rag_app.guardrails.rails.build_rails()`, which passes the same
+# `get_chat_model()` instance the agent's nodes use. That keeps the
+# LLM_PROVIDER swap (groq for development, anthropic for production) in the
+# one place that already owns it -- naming an engine here would create a
+# second, silently diverging provider setting.
+models: []
+
+# Every rail listed here is *available*; which ones actually run is decided
+# per call by `GenerationOptions.rails` (see rag_app/guardrails/gate.py), so
+# a rail can be switched off with an environment variable without editing
+# this file.
+rails:
+  input:
+    flows:
+      - self check input
+  output:
+    flows:
+      - self check output
+      # Only runs when the caller sets `check_facts` in the context, which
+      # the output gate does exclusively on the RAG path -- there is no
+      # retrieved evidence to check an answer against on the other paths.
+      - self check facts
+
+# Return a structured `{"role": "exception"}` message when a rail blocks
+# instead of the library's canned "I'm sorry, I can't respond to that."
+# The gate needs to know *which* rail fired so it can log it and pick the
+# right user-facing message; string-matching a refusal sentence would break
+# the moment that sentence is reworded.
+enable_rails_exceptions: true
+
+# Self-check rails are classification calls, not creative ones: pin them to
+# a deterministic temperature regardless of what the agent's nodes use.
+lowest_temperature: 0.0

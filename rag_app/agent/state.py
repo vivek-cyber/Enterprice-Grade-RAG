@@ -25,10 +25,12 @@ ReaderLabel = Literal["conversational", "technical"]
 # reply can disclose it to the user.
 InfoSource = Literal["rag", "internet", "llm"]
 
-# Set by retrieve_node: "Y" when it found zero chunks, so the conditional
-# edge after retrieve falls back to converse for a web search instead of
-# handing format_reply an empty result. Defaults to "N" (retrieve_node sets
-# this explicitly on every return -- there's no separate initialization).
+# Whether the graph should fall back to converse for a web search instead of
+# answering from the corpus. Two nodes can set it to "Y":
+#   retrieve_node   -- it found zero chunks at all
+#   grade_context   -- it found chunks, but they do not answer the question
+# Defaults to "N" (retrieve_node sets this explicitly on every return --
+# there's no separate initialization).
 WebscrapeRequired = Literal["Y", "N"]
 
 
@@ -54,6 +56,14 @@ class AgentState(TypedDict, total=False):
     # Reader node's classification of `standalone_query`.
     reader: ReaderLabel
 
+    # True when the user explicitly asked for a web/internet lookup ("search
+    # online", "look this up", "what's the latest ..."). Routed on ahead of
+    # `reader`, because an explicit instruction outranks the classifier's
+    # guess about where the answer lives: before this existed, "search the
+    # internet and tell me how CronJobs work" was classified technical, found
+    # chunks, and answered from the corpus without ever searching.
+    wants_web_search: bool
+
     # Full session history (prior turns' human/AI messages). Annotated with
     # add_messages so returning new messages from a node appends them
     # instead of replacing the list -- the standard LangGraph pattern for
@@ -72,9 +82,24 @@ class AgentState(TypedDict, total=False):
     # Where `info` came from -- format_reply reads this to disclose it.
     source: InfoSource
 
-    # "Y" if retrieve found nothing and the graph should fall back to
-    # converse for a web search; "N" otherwise.
+    # "Y" if the corpus cannot answer this turn -- either retrieve found
+    # nothing, or grade_context judged what it found insufficient -- and the
+    # graph should fall back to converse for a web search; "N" otherwise.
     webscrape_required: WebscrapeRequired
 
-    # format_reply's final, user-facing answer.
+    # grade_context's verdict on whether `documents` actually answer the
+    # question. False is what turns a non-empty but useless retrieval into a
+    # web search; absent when grading did not run (the conversational path).
+    context_sufficient: bool
+
+    # format_reply's final, user-facing answer -- replaced by a refusal if
+    # guard_output blocks it.
     reply: str
+
+    # Name of the guardrail that stopped this turn, absent when none did.
+    # Set by guard_input (which then ends the turn immediately) or by
+    # guard_output (which swaps the reply for a refusal). Carries NeMo's
+    # exception type -- "InputRailException", "OutputRailException",
+    # "FactCheckRailException" -- so logs and the API can say which rail
+    # fired, not merely that something did.
+    guardrail_block: str

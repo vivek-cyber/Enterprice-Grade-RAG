@@ -108,6 +108,10 @@ cp .env.example .env
 - `DOCLING_ACCELERATOR_DEVICE` — CPU by default. Docling's layout/table models
   exhausted GPU VRAM on large PDFs during testing, so they stay on CPU unless
   you override this and know you have headroom.
+- `LLM_PROVIDER` — `groq` (default), `anthropic` or `gemini`.
+- `RAG_GUARDRAILS_*` — turns the safety checks on or off and can give them their
+  own model (`GEMINI_API_KEY` is needed if that is Gemini). See
+  `rag_app/guardrails/README.md`.
 
 ## Running ingestion
 
@@ -166,7 +170,8 @@ scoring below this cosine similarity don't count as a match, so a weak
 top-k result triggers the web-search fallback instead of being handed to
 the reply as if it answered the question). Requires `GROQ_API_KEY` and
 `TAVILY_API_KEY` in `.env` (see `.env.example`) in addition to
-`QDRANT_URL`/`QDRANT_API_KEY`. See `rag_app/agent/README.md` for
+`QDRANT_URL`/`QDRANT_API_KEY`. Retrieved passages that do not answer the
+question also trigger the web search. See `rag_app/agent/README.md` for
 how the graph is wired.
 
 ## Running the web UI

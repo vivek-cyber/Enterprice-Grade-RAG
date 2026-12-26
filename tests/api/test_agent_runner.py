@@ -15,7 +15,10 @@ def build_runner(state: dict) -> tuple[AgentRunner, MagicMock]:
     # Patching all three collaborators keeps the runner offline: the real
     # constructor would open a Qdrant client eagerly and build an embedder.
     graph = MagicMock()
-    graph.invoke.return_value = state
+    # run_turn streams the graph (stream_mode="values") and keeps the last
+    # value yielded as the final state. A one-item stream is enough for the
+    # mapping assertions here.
+    graph.stream.return_value = [state]
     with (
         patch("rag_app.api.agent_runner.build_query_embedder"),
         patch("rag_app.api.agent_runner.QdrantVectorStore"),
@@ -61,7 +64,9 @@ class RunTurnTests(unittest.TestCase):
 
         runner.run_turn(query="next", chat_history=history)
 
-        graph.invoke.assert_called_once_with({"query": "next", "chat_history": history})
+        graph.stream.assert_called_once_with(
+            {"query": "next", "chat_history": history}, stream_mode="values"
+        )
 
 
 class WarmUpTests(unittest.TestCase):

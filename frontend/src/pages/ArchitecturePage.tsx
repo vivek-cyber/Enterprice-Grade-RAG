@@ -15,7 +15,11 @@ export function ArchitecturePage() {
         <header className={styles.header}>
           <span className={styles.eyebrow}>Architecture</span>
           <h1 className={styles.title}>How a document becomes an answer</h1>
-          <p className={styles.intro}>{ARCHITECTURE.intro}</p>
+          <div className={styles.intro}>
+            {ARCHITECTURE.intro.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
         </header>
 
         <FlowCanvas

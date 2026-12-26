@@ -11,6 +11,7 @@ from langchain_tavily import TavilySearch
 
 from rag_app.agent.llm import get_chat_model
 from rag_app.agent.state import AgentState
+from rag_app.agent.streaming import record_node_state
 
 _SYSTEM_PROMPT = (
     "You are a helpful assistant having a conversation with the user. Use "
@@ -86,10 +87,12 @@ def build_converse_node(
                 query=state["query"],
                 source="internet" if searched else "llm",
             )
+            update = {
+                "info": response.content,
+                "source": "internet" if searched else "llm",
+            }
+            record_node_state(span, state, update)
 
-        return {
-            "info": response.content,
-            "source": "internet" if searched else "llm",
-        }
+        return update
 
     return converse_node

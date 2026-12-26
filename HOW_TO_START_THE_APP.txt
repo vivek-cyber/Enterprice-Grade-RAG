@@ -1,0 +1,85 @@
+HOW TO START THE APP IN VISUAL STUDIO CODE
+===========================================
+
+These steps assume the project already works (it has been run before
+on this computer, and the .env file with API keys is already in place).
+You do not need to touch .env or install anything unless something is
+missing.
+
+STEP 1 - Open the project
+--------------------------
+1. Open Visual Studio Code.
+2. Go to File > Open Folder...
+3. Select this folder:
+   D:\entireprise rag self start
+4. Click "Select Folder".
+
+STEP 2 - Open a terminal inside VS Code
+-----------------------------------------
+1. In the top menu, click Terminal > New Terminal.
+   (Or press Ctrl + ` )
+2. A terminal panel opens at the bottom of the window, already
+   pointed at the project folder.
+
+STEP 3 - Start the app
+------------------------
+Type this command into the terminal and press Enter:
+
+   .venv\Scripts\python.exe scripts\serve.py --verbose
+
+Wait for it to finish starting up. This can take up to about a
+minute the first time, because it has to load an AI model into
+memory. You will see a bunch of log lines scroll by. It is ready
+when you see a line that looks like this:
+
+   api: ready on collection rag_documents
+
+STEP 4 - Open the app in your browser
+----------------------------------------
+Open your web browser and go to this address:
+
+   http://127.0.0.1:8000
+
+You should see the "Enterprise RAG" homepage. Click "Start a
+conversation" to try the chat.
+
+STEP 5 - Stop the app
+------------------------
+When you are done, click inside the VS Code terminal (the one
+running the app) and press Ctrl + C. Do not just close the
+terminal tab or close VS Code without doing this first, or the
+server may keep running in the background.
+
+IMPORTANT
+-----------
+- Do NOT close the terminal panel while you are using the app in
+  the browser - the server needs to keep running there the whole
+  time.
+- If you want to keep working in VS Code (editing files) while the
+  app runs, open a SECOND terminal instead of reusing the one
+  running the server: click the "+" icon in the terminal panel, or
+  Terminal > New Terminal again.
+
+TROUBLESHOOTING
+------------------
+Problem: The terminal shows an error mentioning "address already in
+use" or port 8000.
+Fix: The app is probably already running from before. Just open
+http://127.0.0.1:8000 in your browser - it may already be there.
+
+Problem: You changed something in the "frontend" folder (the chat
+webpage's code) and don't see your changes in the browser.
+Fix: The webpage needs to be rebuilt. In the terminal, run these
+commands one at a time:
+
+   cd frontend
+   npm install
+   npm run build
+   cd ..
+
+Then start the app again using Step 3.
+
+Problem: Nothing happens / lots of red error text when starting.
+Fix: Something is likely missing or broken (for example the .env
+file with API keys). Ask Claude Code for help rather than guessing -
+paste the error text you see.

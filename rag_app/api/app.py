@@ -109,6 +109,12 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
 
     app.include_router(router, prefix="/api")
     _mount_frontend(app)
+
+    # Auto-traces every HTTP request (method, path, status, duration) on top
+    # of the hand-written agent.*/api.* spans, including routes -- like
+    # static/frontend ones -- that no one instrumented by hand.
+    logfire.instrument_fastapi(app)
+
     return app
 
 

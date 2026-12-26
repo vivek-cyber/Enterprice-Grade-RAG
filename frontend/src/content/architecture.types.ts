@@ -93,14 +93,24 @@ export interface ArchitectureStage {
   title: string
   /** The node caption in the high-level diagram. */
   tagline: string
-  /** Opening paragraph of the detail page. */
-  overview: string
+  /** The opening of the detail page, one string per paragraph. Two by
+   *  convention: the first says what the stage does, in order; the second
+   *  states the properties that matter -- what runs where, when it has to
+   *  run, how it behaves when something goes wrong.
+   *
+   *  Written as technical summary rather than as teaching. Domain terms are
+   *  used precisely and left undefined here -- "768-dimensional embedding
+   *  vector", not "a vector, meaning a list of 768 numbers" -- because the
+   *  steps below define them where the detail actually lives. */
+  overview: readonly string[]
   steps: StageStep[]
   detailDiagram: DiagramSpec
 }
 
 export interface ArchitectureContent {
-  intro: string
+  /** The opening of the architecture index, one string per paragraph, in the
+   *  same register as a stage `overview`. */
+  intro: readonly string[]
   /** The four stage nodes here carry navigateTo. */
   highLevel: DiagramSpec
   stages: Record<StageId, ArchitectureStage>

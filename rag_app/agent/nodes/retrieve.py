@@ -7,6 +7,7 @@ from collections.abc import Callable
 import logfire
 
 from rag_app.agent.state import AgentState, WebscrapeRequired
+from rag_app.agent.streaming import record_node_state
 from rag_app.retrieval.base import RetrievedChunk, Retriever
 
 DEFAULT_RETRIEVAL_LIMIT = 5
@@ -35,7 +36,7 @@ def build_retrieve_node(
 
         search_query = state.get("standalone_query") or state["query"]
 
-        with logfire.span("agent.retrieve", query=search_query):
+        with logfire.span("agent.retrieve", query=search_query) as span:
             result = retriever.retrieve(search_query, limit=limit)
             webscrape_required: WebscrapeRequired = "Y" if result.is_empty else "N"
             logfire.info(
@@ -48,13 +49,15 @@ def build_retrieve_node(
                 dropped=result.dropped_by_document_cap,
                 webscrape_required=webscrape_required,
             )
+            update = {
+                "documents": result.chunks,
+                "info": _format_chunks(result.chunks),
+                "source": "rag",
+                "webscrape_required": webscrape_required,
+            }
+            record_node_state(span, state, update)
 
-        return {
-            "documents": result.chunks,
-            "info": _format_chunks(result.chunks),
-            "source": "rag",
-            "webscrape_required": webscrape_required,
-        }
+        return update
 
     return retrieve_node
 

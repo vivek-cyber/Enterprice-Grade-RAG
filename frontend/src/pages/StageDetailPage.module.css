@@ -34,7 +34,13 @@
   letter-spacing: -0.03em;
 }
 
+/* A flex column rather than paragraph margins: `p` is margin-reset globally,
+ * and the gap keeps the two paragraphs apart without reintroducing the
+ * collapsing-margin rules the reset exists to avoid. */
 .overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   color: var(--ink-dim);
   font-size: var(--text-lg);
   line-height: 1.55;

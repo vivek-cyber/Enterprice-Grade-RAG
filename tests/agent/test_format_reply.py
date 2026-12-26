@@ -50,7 +50,14 @@ class FormatReplyNodeTests(unittest.TestCase):
 
         self.assertIn("general knowledge", update["reply"])
 
-    def test_appends_this_turn_to_chat_history(self) -> None:
+    def test_does_not_write_chat_history(self) -> None:
+        """History is guard_output's job now.
+
+        If this node appended the turn, a reply the output rail went on to
+        block would still be sitting in the history that later turns replay
+        into the prompt -- see rag_app/agent/nodes/guard_output.py.
+        """
+
         fake_model = MagicMock()
         fake_model.invoke.return_value = MagicMock(content="answer")
 
@@ -62,10 +69,7 @@ class FormatReplyNodeTests(unittest.TestCase):
                 {"query": "q", "info": "info", "source": "internet"}
             )
 
-        history = update["chat_history"]
-        self.assertEqual(2, len(history))
-        self.assertEqual("q", history[0].content)
-        self.assertEqual(update["reply"], history[1].content)
+        self.assertNotIn("chat_history", update)
 
 
 if __name__ == "__main__":
