@@ -20,6 +20,12 @@ development, with a swap to an Anthropic model as the intended
 production/final backend (`LLM_PROVIDER=anthropic`) once the project reaches
 that stage.
 
+**Guardrails** (`rag_app/guardrails/`) are safety checks built on NeMo
+Guardrails: incoming messages are screened before anything processes them, and
+finished replies before they are shown. On the retrieval path, replies are also
+checked against the retrieved passages. Each check is an extra LLM call; see
+`rag_app/guardrails/README.md` for the settings that turn them off.
+
 A **web UI** sits on top of all of it (`rag_app/api/`, `frontend/`,
 `scripts/serve.py`): a home page offering the two things you can do with the
 project, an interactive diagram of the pipeline where each stage opens a page
@@ -48,10 +54,13 @@ scripts/chat.py               CLI entrypoint (chat)
         v
 rag_app/agent/graph.py   build_agent_graph()
         |
-        +-- nodes/reader.py      classify query: technical or conversational
-        +-- nodes/retrieve.py    technical path -- wraps retrieval/dense.py; falls back to converse.py if nothing is found
-        +-- nodes/converse.py    conversational path, and retrieve's empty-result fallback -- chat history + web search
-        `-- nodes/format_reply.py   generation step -- LLM turns collected info into the reply
+        +-- nodes/guard_input.py    safety check on the message; a blocked one ends the turn
+        +-- nodes/reader.py         classify query: technical or conversational
+        +-- nodes/retrieve.py       technical path -- wraps retrieval/dense.py
+        +-- nodes/grade_context.py  can the retrieved passages answer it? if not, go to converse.py
+        +-- nodes/converse.py       conversational path, and the fallback above -- chat history + web search
+        +-- nodes/format_reply.py   generation step -- LLM turns collected info into the reply
+        `-- nodes/guard_output.py   safety check on the reply before it is shown
 
 scripts/serve.py              CLI entrypoint (web UI + API)
         |
@@ -70,8 +79,9 @@ Each stage is a small, swappable piece behind a `Protocol`/ABC
 types, embedding backends, vector databases, or retrieval strategies (hybrid
 search, reranking) can be added without touching the pipeline orchestration
 in `pipeline.py` or callers of `retrieve()`. See `rag_app/ingestion/README.md`,
-`rag_app/vectorstore/README.md`, `rag_app/retrieval/README.md`, and
-`rag_app/agent/README.md` for details on each layer.
+`rag_app/vectorstore/README.md`, `rag_app/retrieval/README.md`,
+`rag_app/agent/README.md`, and `rag_app/guardrails/README.md` for details on
+each layer.
 
 ## Setup
 
@@ -195,7 +205,8 @@ pytest
 ```
 
 Test layout mirrors `rag_app/`: `tests/ingestion/`, `tests/vectorstore/`,
-`tests/retrieval/`, `tests/api/`, `tests/scripts/`.
+`tests/retrieval/`, `tests/agent/`, `tests/guardrails/`, `tests/api/`,
+`tests/scripts/`.
 
 ## Data
 
