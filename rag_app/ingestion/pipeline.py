@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
-from itertools import accumulate
+from itertools import accumulate, groupby
 from pathlib import Path
 from time import perf_counter
 
@@ -14,7 +14,7 @@ from rag_app.ingestion.chunking import chunk_document
 from rag_app.ingestion.cleaners import clean_text
 from rag_app.ingestion.embeddings.base import EmbeddingProvider
 from rag_app.ingestion.file_discovery import discover_files
-from rag_app.ingestion.models import IngestionReport
+from rag_app.ingestion.models import DocumentChunk, FileRecord, IngestionReport
 from rag_app.ingestion.parser import build_parser_registry
 from rag_app.ingestion.parser.base import BaseParser
 from rag_app.vectorstore.base import VectorPoint, VectorStore
@@ -30,12 +30,19 @@ def ingest_folder(
     embedding_provider: EmbeddingProvider | None = None,
     vector_store: VectorStore | None = None,
     checkpoint_store: ChunkCheckpointStore | None = None,
+    reembed: bool = False,
 ) -> IngestionReport:
     """Discover, parse, clean, and chunk supported files in a folder.
 
     When a checkpoint_store is supplied, each file's chunks are persisted as
     soon as that file is chunked and replayed from cache on later runs, so an
     interrupted run does not have to reparse work it already finished.
+
+    When a vector_store is supplied it is brought in line with the folder:
+    byte-identical copies are ingested once, chunks already stored are neither
+    re-embedded nor re-sent, and chunks left over from edited or removed files
+    are deleted. reembed=True re-sends every chunk, which is needed after
+    changing the embedding model because chunk ids do not depend on it.
     """
 
     if vector_store is not None and embedding_provider is None:
@@ -59,16 +66,22 @@ def ingest_folder(
         )
         run_span.set_attribute("total_files", report.total_files)
 
-        supported_total = sum(1 for record in records if record.supported)
-        # Chunk count per successfully parsed document, in the same order the
-        # chunks were appended to report.chunks. Lets the embedding step map a
-        # running chunk count back to "how many files are fully embedded".
-        chunks_per_document: list[int] = []
+        report.duplicate_files = _find_duplicates(records)
+        supported_total = sum(1 for record in records if record.supported) - len(
+            report.duplicate_files
+        )
         file_index = 0
 
         for record in records:
             if not record.supported:
                 report.skipped_files.append(record)
+                continue
+            if record.path in report.duplicate_files:
+                logfire.info(
+                    "skipped duplicate: {filename} is identical to {kept}",
+                    filename=record.path.name,
+                    kept=str(report.duplicate_files[record.path]),
+                )
                 continue
 
             file_index += 1
@@ -85,7 +98,6 @@ def ingest_folder(
                 if cached is not None:
                     report.documents.append(cached.document)
                     report.chunks.extend(cached.chunks)
-                    chunks_per_document.append(len(cached.chunks))
                     report.parsed_files += 1
                     report.cached_files += 1
                     if cached.warnings:
@@ -146,7 +158,6 @@ def ingest_folder(
                 )
                 report.documents.append(result.document)
                 report.chunks.extend(document_chunks)
-                chunks_per_document.append(len(document_chunks))
                 report.parsed_files += 1
                 file_span.set_attribute("chunks_produced", len(document_chunks))
 
@@ -177,16 +188,28 @@ def ingest_folder(
             parsed_files=report.parsed_files,
             cached_files=report.cached_files,
             skipped_files=report.skipped_count,
+            duplicate_files=len(report.duplicate_files),
             failed_files=report.failed_count,
             degraded_files=len(report.warnings),
             chunks_produced=len(report.chunks),
         )
 
-        if embedding_provider is not None and report.chunks:
-            chunk_texts = [chunk.text for chunk in report.chunks]
+        stored = vector_store.list_sources() if vector_store is not None else {}
+        pending = [
+            chunk for chunk in report.chunks if reembed or chunk.id not in stored
+        ]
+        report.unchanged_chunks = len(report.chunks) - len(pending)
+
+        if embedding_provider is not None and pending:
+            chunk_texts = [chunk.text for chunk in pending]
             # Cumulative chunk index at which each document becomes fully
             # embedded, e.g. [12, 30, 45] for three documents.
-            document_boundaries = list(accumulate(chunks_per_document))
+            document_boundaries = list(
+                accumulate(
+                    sum(1 for _ in group)
+                    for _, group in groupby(pending, key=lambda c: c.document_id)
+                )
+            )
             document_total = len(document_boundaries)
             with logfire.span(
                 "embed_chunks",
@@ -212,7 +235,7 @@ def ingest_folder(
                     chunk_texts,
                     progress_callback=report_embedding_progress,
                 )
-            for chunk, record in zip(report.chunks, embedding_records, strict=True):
+            for chunk, record in zip(pending, embedding_records, strict=True):
                 record.chunk_id = chunk.id
             report.embeddings = embedding_records
 
@@ -231,14 +254,78 @@ def ingest_folder(
                             metadata=chunk.metadata,
                         )
                         for chunk, record in zip(
-                            report.chunks, embedding_records, strict=True
+                            pending, embedding_records, strict=True
                         )
                     ]
                     vector_store.upsert(points)
+
+        if vector_store is not None:
+            # Last, so an edited file is never missing from the store: its new
+            # chunks are already in place before the old ones go.
+            stale = _find_stale_chunks(stored, report)
+            if stale:
+                with logfire.span("delete_stale_chunks", chunk_count=len(stale)):
+                    vector_store.delete(stale)
+            report.removed_chunks = len(stale)
 
         run_span.set_attribute("parsed_files", report.parsed_files)
         run_span.set_attribute("failed_files", report.failed_count)
         run_span.set_attribute("chunks_produced", len(report.chunks))
         run_span.set_attribute("embeddings_produced", len(report.embeddings))
+        run_span.set_attribute("unchanged_chunks", report.unchanged_chunks)
+        run_span.set_attribute("removed_chunks", report.removed_chunks)
 
     return report
+
+
+def _find_duplicates(records: list[FileRecord]) -> dict[Path, Path]:
+    """Map each byte-identical extra copy to the first file with that content.
+
+    The extension is part of the comparison because it selects the parser:
+    the same bytes saved as .txt and .html do not produce the same text.
+    """
+
+    kept: dict[tuple[str, str], Path] = {}
+    duplicates: dict[Path, Path] = {}
+    for record in records:
+        if not record.supported:
+            continue
+        original = kept.setdefault((record.sha256, record.extension), record.path)
+        if original != record.path:
+            duplicates[record.path] = original
+    return duplicates
+
+
+def _find_stale_chunks(stored: dict[str, str], report: IngestionReport) -> list[str]:
+    """Return stored chunk ids that no longer match the folder just ingested.
+
+    Deliberately conservative, since this drives a delete. A stored chunk goes
+    only if its file was read successfully this run and no longer produces it,
+    or is now skipped as a duplicate, or has gone from the ingested folder.
+    Kept as they are: files that failed to parse or came back empty, files in
+    other folders, and everything when this run produced no chunks at all.
+    """
+
+    if not report.chunks:
+        return []
+
+    current_ids = {chunk.id for chunk in report.chunks}
+    replaced = {_source_of(chunk) for chunk in report.chunks}
+    # A copy may only be dropped once the file kept in its place is indexed.
+    replaced.update(
+        copy for copy, kept in report.duplicate_files.items() if kept in replaced
+    )
+
+    stale: list[str] = []
+    for chunk_id, source_path in stored.items():
+        if chunk_id in current_ids or not source_path:
+            continue
+        path = Path(source_path)
+        gone = path.is_relative_to(report.source_dir) and not path.exists()
+        if path in replaced or gone:
+            stale.append(chunk_id)
+    return stale
+
+
+def _source_of(chunk: DocumentChunk) -> Path:
+    return Path(chunk.metadata["source_path"])

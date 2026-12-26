@@ -16,6 +16,7 @@ from rag_app.vectorstore.base import MetadataFilter, VectorMatch, VectorPoint
 DEFAULT_DISTANCE = qdrant_models.Distance.COSINE
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_UPSERT_BATCH_SIZE = 256
+DEFAULT_SCROLL_PAGE_SIZE = 1000
 
 # Payload fields ensure_collection() indexes for filtered search. Qdrant
 # Cloud rejects an unindexed filter outright (400 "Index required but not
@@ -153,17 +154,44 @@ class QdrantVectorStore:
             for result in response.points
         ]
 
-    def delete(self, chunk_ids: list[str]) -> None:
-        """Remove points by chunk_id."""
+    def list_sources(self) -> dict[str, str]:
+        """Map every stored chunk_id to its source_path, reading page by page.
 
-        if not chunk_ids:
-            return
-        self._client.delete(
-            collection_name=self.collection_name,
-            points_selector=qdrant_models.PointIdsList(
-                points=[_point_id(chunk_id) for chunk_id in chunk_ids]
-            ),
-        )
+        Unfiltered on purpose: source_path has no payload index, and Qdrant
+        Cloud rejects a filter on an unindexed field.
+        """
+
+        if not self._client.collection_exists(self.collection_name):
+            return {}
+
+        sources: dict[str, str] = {}
+        offset = None
+        while True:
+            points, offset = self._client.scroll(
+                collection_name=self.collection_name,
+                limit=DEFAULT_SCROLL_PAGE_SIZE,
+                offset=offset,
+                with_payload=["chunk_id", "source_path"],
+                with_vectors=False,
+            )
+            for point in points:
+                payload = point.payload or {}
+                if "chunk_id" in payload:
+                    sources[payload["chunk_id"]] = payload.get("source_path", "")
+            if offset is None:
+                return sources
+
+    def delete(self, chunk_ids: list[str]) -> None:
+        """Remove points by chunk_id, in batches."""
+
+        for start in range(0, len(chunk_ids), self.upsert_batch_size):
+            batch = chunk_ids[start : start + self.upsert_batch_size]
+            self._client.delete(
+                collection_name=self.collection_name,
+                points_selector=qdrant_models.PointIdsList(
+                    points=[_point_id(chunk_id) for chunk_id in batch]
+                ),
+            )
 
 
 def _point_id(chunk_id: str) -> str:

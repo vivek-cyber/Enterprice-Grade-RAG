@@ -136,6 +136,15 @@ in `.ingest_cache/` (see `rag_app/ingestion/checkpoint.py`), keyed by content
 hash and chunk parameters, so re-running a folder only redoes work for files
 that changed or weren't finished last time.
 
+Re-running also brings the collection in line with the folder:
+
+- Unchanged files are not re-embedded or uploaded again.
+- Byte-identical copies in the same run are ingested once, whatever their name.
+- Chunks from edited, renamed or deleted files are removed. A file that fails
+  to parse keeps the chunks it already had, and other folders are untouched.
+
+Use `--reembed` after changing the embedding model.
+
 ## Querying
 
 ```bash

@@ -22,9 +22,12 @@ from pathlib import Path
 
 from rag_app.ingestion.models import Document, DocumentChunk, FileRecord
 
-# Bump when the on-disk entry layout changes so old entries miss the cache
-# instead of deserializing into the wrong shape.
-CHECKPOINT_SCHEMA_VERSION = 1
+# Bump when the on-disk entry layout changes, so old entries miss the cache
+# instead of deserializing into the wrong shape, or when parsing improves
+# enough that saved results should be redone.
+# 2: pdfium reader, OCR for scanned PDFs (most v1 PDFs had lost tables), and
+#    heading- and table-aware chunks.
+CHECKPOINT_SCHEMA_VERSION = 2
 
 DEFAULT_CHECKPOINT_DIRNAME = ".ingest_cache"
 

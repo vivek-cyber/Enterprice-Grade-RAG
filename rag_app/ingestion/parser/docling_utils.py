@@ -10,6 +10,14 @@ from typing import Any
 
 DOCLING_DEVICE_ENV = "DOCLING_ACCELERATOR_DEVICE"
 
+# A page with an image and no more text than this is treated as a scan. Above
+# zero because some scans carry a stray stamp or page number as real text.
+SCANNED_PAGE_MAX_CHARS = 20
+# Share of a page that images must cover before OCR reads it. High enough that
+# an ordinary page with a figure keeps its exact embedded text and costs no
+# OCR time, while a scan (which covers the page) always qualifies.
+OCR_MIN_IMAGE_COVERAGE = 0.5
+
 
 class DoclingUnavailableError(RuntimeError):
     """Raised when Docling is not installed in the active environment."""
@@ -101,8 +109,22 @@ def _build_converter(path: Path, document_converter: Any) -> Any:
     accelerator_options = getattr(pipeline_options, "AcceleratorOptions", None)
     if accelerator_options is not None:
         pdf_options.accelerator_options = accelerator_options(device=accelerator_device)
-    pdf_options.do_ocr = False
+    # OCR reads text out of page images. It is slow, so it runs only for PDFs
+    # that contain scanned pages, which would otherwise come out empty.
+    pdf_options.do_ocr = has_scanned_pages(path)
+    if pdf_options.do_ocr:
+        pdf_options.ocr_options = pipeline_options.RapidOcrOptions(
+            lang=["english"],
+            backend="onnxruntime",
+            bitmap_area_threshold=OCR_MIN_IMAGE_COVERAGE,
+        )
     pdf_options.do_table_structure = True
+    # Hold one page at a time in each stage. Output is the same as with the
+    # larger default batches; peak memory was about 500 MB lower.
+    pdf_options.layout_batch_size = 1
+    pdf_options.table_batch_size = 1
+    pdf_options.ocr_batch_size = 1
+    pdf_options.queue_max_size = 2
     # Picture classification/description load extra vision models and retain
     # full-resolution bitmaps for every figure, which exhausted memory partway
     # through most PDFs (std::bad_alloc in the native page preprocessor) and
@@ -113,13 +135,57 @@ def _build_converter(path: Path, document_converter: Any) -> Any:
     pdf_options.generate_picture_images = False
     pdf_options.generate_page_images = False
 
+    # Docling's default PDF reader passed 5.5 GB on a 6-page paper, which is
+    # what crashed long runs and pushed most PDFs onto the pypdf fallback.
+    # pdfium stayed near 3 GB on the same files.
+    pdfium_backend = import_module("docling.backend.pypdfium2_backend")
+
     return document_converter.DocumentConverter(
         format_options={
             base_models.InputFormat.PDF: document_converter.PdfFormatOption(
-                pipeline_options=pdf_options
+                pipeline_options=pdf_options,
+                backend=pdfium_backend.PyPdfiumDocumentBackend,
             )
         }
     )
+
+
+def has_scanned_pages(path: Path) -> bool:
+    """Report whether any page of a PDF is an image with no readable text.
+
+    Returns False if the file cannot be inspected: the conversion that follows
+    opens the same file and reports the real error.
+    """
+
+    try:
+        pdfium = import_module("pypdfium2")
+        image_type = import_module("pypdfium2.raw").FPDF_PAGEOBJ_IMAGE
+        document = pdfium.PdfDocument(str(path))
+    except Exception:
+        return False
+
+    try:
+        return any(
+            _is_scanned_page(document[index], image_type)
+            for index in range(len(document))
+        )
+    except Exception:
+        return False
+    finally:
+        document.close()
+
+
+def _is_scanned_page(page: Any, image_type: int) -> bool:
+    try:
+        text_page = page.get_textpage()
+        try:
+            if text_page.count_chars() > SCANNED_PAGE_MAX_CHARS:
+                return False
+        finally:
+            text_page.close()
+        return any(True for _ in page.get_objects(filter=[image_type], max_depth=2))
+    finally:
+        page.close()
 
 
 def _resolve_artifacts_path() -> Path | None:
@@ -136,7 +202,9 @@ def _resolve_artifacts_path() -> Path | None:
 
 def _export_markdown(document: Any) -> str:
     if hasattr(document, "export_to_markdown"):
-        return document.export_to_markdown()
+        # Escaping is for rendering as a web page. Here it only damages code:
+        # "&&" became "&amp;&amp;" and "my_job" became "my\_job".
+        return document.export_to_markdown(escape_html=False, escape_underscores=False)
     if hasattr(document, "export_to_text"):
         return document.export_to_text()
     return str(document)

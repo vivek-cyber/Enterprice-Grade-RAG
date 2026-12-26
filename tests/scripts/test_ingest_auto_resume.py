@@ -39,6 +39,7 @@ def _args(tmp_path: Path, **overrides) -> ingest.argparse.Namespace:
         chunk_size=1200,
         chunk_overlap=150,
         dry_run=True,
+        reembed=False,
         checkpoint_dir=tmp_path / "checkpoint",
         no_checkpoint=False,
         auto_resume=True,

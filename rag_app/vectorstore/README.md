@@ -5,7 +5,7 @@ pipeline to upsert embedded chunks and (in a future retrieval phase) to
 search them.
 
 - **`base.py`** — the `VectorStore` Protocol
-  (`ensure_collection`/`upsert`/`search`/`delete`) plus the two data
+  (`ensure_collection`/`upsert`/`search`/`list_sources`/`delete`) plus the two data
   contracts every store speaks: `VectorPoint` (one embedded chunk going in)
   and `VectorMatch` (one search result coming out). Callers should depend on
   this Protocol, not on `QdrantVectorStore` directly, so the backing store
@@ -25,7 +25,7 @@ search them.
 
 ## Adding a new store
 
-Implement the four `VectorStore` methods on a new class (see
+Implement the five `VectorStore` methods on a new class (see
 `qdrant_store.py` for the reference shape — a `dataclass(slots=True,
 kw_only=True)` with a `store_name` and lazy client setup in
 `__post_init__`), then pass an instance of it to

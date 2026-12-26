@@ -57,5 +57,10 @@ their prompts.
 - Web search uses Tavily, not DuckDuckGo.
 - Hybrid (keyword plus meaning) search is deferred until dense search shows real
   misses. It needs a new collection but no re-embedding.
-- Documents are parsed one at a time. Docling leaks memory; use
+- PDFs use Docling's pdfium reader because the default one runs out of memory.
+  OCR runs only on PDFs with scanned pages. If parsing changes, bump
+  `CHECKPOINT_SCHEMA_VERSION` so saved results are redone.
+- Chunks follow headings and tables, up to 1200 characters, and open with their
+  section path. Only Docling output is trusted to contain real headings.
+- Documents are parsed one at a time. Docling can still leak memory; use
   `scripts/ingest.py --auto-resume` on large folders.

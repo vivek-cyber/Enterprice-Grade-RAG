@@ -72,6 +72,13 @@ class IngestionReport:
     # Subset of parsed_files that was replayed from the chunk checkpoint cache
     # rather than reparsed.
     cached_files: int = 0
+    # Byte-identical copies that were not ingested, mapped to the file kept.
+    duplicate_files: dict[Path, Path] = field(default_factory=dict)
+    # Chunks already in the vector store, so neither re-embedded nor re-sent.
+    unchanged_chunks: int = 0
+    # Outdated chunks deleted because their file was edited, removed, or is
+    # now skipped as a duplicate.
+    removed_chunks: int = 0
     skipped_files: list[FileRecord] = field(default_factory=list)
     failed_files: dict[Path, list[str]] = field(default_factory=dict)
     documents: list[Document] = field(default_factory=list)

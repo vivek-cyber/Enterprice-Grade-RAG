@@ -72,7 +72,9 @@ const ingestion: ArchitectureStage = {
       why: 'PDFs, Word files and slide decks store text tangled up with layout information. Pulling the text out naively gives you a two-column page read straight across as a single jumbled line, and tables flattened into meaningless runs of numbers. Text that arrives scrambled here stays scrambled through every later step.',
       how: 'PDF, Word, PowerPoint and HTML each have their own parser, and all four try Docling first — a converter that looks at the page layout to work out what is a heading, a column or a table cell, and writes the result out as Markdown. Plain text files skip all of this and go straight to working out their character encoding.',
       notes: [
-        'For PDFs, Docling\'s optional vision features — reading text out of images, classifying pictures, generating image files — are all switched off. They exhausted memory partway through most documents, and the figure captions the author wrote are already sitting in the text layer anyway.',
+        'Scanned pages are photographs of text, so PDFs that contain them are read with OCR, which turns the picture of a page back into words. Other PDFs skip it, because it is slow and their text is already readable.',
+        'Classifying and describing pictures is switched off. It exhausted memory partway through most documents, and the figure captions the author wrote are already sitting in the text layer anyway.',
+        'PDFs are opened with the pdfium reader. Docling\'s default reader used more than 5.5 GB on a six-page paper; pdfium stayed near 3 GB.',
         'Docling is pinned to the CPU. Running its layout model on the GPU exhausted 8 GB of video memory on one large PDF; the GPU is spent on the embedding step instead, which is the bulk of the work and behaves predictably there.',
       ],
       sourceFiles: [
@@ -106,10 +108,10 @@ const ingestion: ArchitectureStage = {
     },
     {
       id: 'chunk',
-      title: 'Split into overlapping windows',
-      what: 'Cuts each document into chunks — short passages of at most about 1200 characters — where every chunk repeats the last 150 characters of the one before it. That repeat is the chunk overlap.',
+      title: 'Split along headings and tables',
+      what: 'Cuts each document into chunks — short passages of at most about 1200 characters. When a long passage has to be cut, the next chunk repeats its last 150 characters. That repeat is the chunk overlap.',
       why: 'A whole document is too large to be a useful search result: a question deserves the paragraph that answers it, not a 60-page PDF. The overlap exists because a sentence that happens to land exactly on a boundary would otherwise be cut in half, leaving neither piece able to answer a question about it.',
-      how: 'The splitter prefers to break at a paragraph, line, sentence or word boundary instead of mid-word, as long as that boundary falls in the back half of the window. Each chunk gets an id built by hashing the document id, the chunk\'s position and its text together.',
+      how: 'A new section starts a new chunk, and each chunk opens with the headings it sits under. A table that is too long is cut between rows, with its column headings repeated. Long text is cut at a paragraph, line, sentence or word boundary, as long as that boundary falls in the back half of the chunk. Each chunk gets an id built by hashing the document id, the chunk\'s position and its text together.',
       notes: [
         'Those ids are deterministic — the same content always produces the same id, byte for byte. That is precisely what makes both the cache lookup and the write to Qdrant safe to repeat without creating duplicates.',
       ],
@@ -133,7 +135,7 @@ const ingestion: ArchitectureStage = {
       title: 'Write to Qdrant',
       what: 'Sends every vector, along with the chunk text and its metadata, to Qdrant — the vector database, a store whose whole specialty is holding vectors and finding the ones nearest to a given one. They go over in batches of 256.',
       why: 'This is the point where the work becomes searchable — everything before it was preparation held in memory and on local disk.',
-      how: 'The operation is an upsert, meaning insert-or-update: writing a chunk that is already there overwrites it in place instead of adding a second copy. Combined with the deterministic ids from the splitting step, that makes re-running ingestion harmless. This is the only step in the whole stage that uses the network.',
+      how: 'The operation is an upsert, meaning insert-or-update: writing a chunk that is already there overwrites it in place instead of adding a second copy. Combined with the deterministic ids from the splitting step, that makes re-running ingestion harmless. Chunks already stored are skipped before embedding, and once the new ones are written, chunks left over from edited or deleted files are removed. This is the only step in the whole stage that uses the network.',
       sourceFiles: [
         'rag_app/ingestion/pipeline.py',
         'rag_app/vectorstore/qdrant_store.py',
@@ -162,7 +164,7 @@ const ingestion: ArchitectureStage = {
       { id: 'guard', label: 'Conversion complete?', caption: 'partial results are rejected', kind: 'decision', position: at(0, 4) },
       { id: 'fallback', label: 'Fallback parser', explainedBy: 'guard', caption: 'pypdf · raw OOXML · slide XML · built-in HTML', kind: 'step', position: at(1, 4) },
       { id: 'clean', label: 'Normalise the text', caption: 'NFKC · strip control chars · collapse space', kind: 'step', position: at(0, 5) },
-      { id: 'chunk', label: 'Split into windows', caption: '1200 characters, 150 overlap', kind: 'step', position: at(0, 6) },
+      { id: 'chunk', label: 'Split into chunks', caption: 'by heading and table · up to 1200 characters', kind: 'step', position: at(0, 6) },
       { id: 'save', label: 'Write the checkpoint', explainedBy: 'checkpoint', caption: 'atomic, one file at a time', kind: 'step', position: at(1, 6) },
       { id: 'embed', label: 'Embed locally', caption: 'Nomic v1.5 · 768-d · document prefix', kind: 'step', position: at(0, 7) },
       { id: 'upsert', label: 'Upsert to Qdrant', caption: 'batches of 256', kind: 'step', position: at(0, 8) },
@@ -192,14 +194,14 @@ const vectorstore: ArchitectureStage = {
   title: 'Vector store',
   tagline: 'where the vectors live',
   overview: [
-    'The vector store is a deliberately thin abstraction layer over the vector database. It exposes exactly four operations — ensure a collection exists, upsert points into it, search it, and delete from it — behind a single Protocol that both Ingestion and Retrieval are written against.',
+    'The vector store is a deliberately thin abstraction layer over the vector database. It exposes exactly five operations — ensure a collection exists, upsert points into it, search it, list what is stored, and delete from it — behind a single Protocol that both Ingestion and Retrieval are written against.',
     'Neither stage imports Qdrant directly, which keeps all database-specific code behind one boundary. Adopting a different vector database means writing one new implementation of that Protocol rather than rewriting two stages, and the test suite can substitute a fake implementation at no cost.',
   ],
   steps: [
     {
       id: 'protocol',
-      title: 'The four operations',
-      what: 'Defines the contract every vector database has to satisfy to be usable here: ensure a collection, upsert points, search, delete.',
+      title: 'The five operations',
+      what: 'Defines the contract every vector database has to satisfy to be usable here: ensure a collection, upsert points, search, list what is stored, delete.',
       why: 'It keeps all database-specific code behind one boundary. Ingestion and Retrieval never import Qdrant, so the day another store is needed, nothing above this line has to change — and in the meantime the tests can substitute a fake one for free.',
       how: 'It is a Python Protocol, which is simply a list of methods an implementation must provide. Everything above it speaks in three plain records: a point going in, a match coming out, and a metadata filter.',
       notes: [
@@ -250,7 +252,7 @@ const vectorstore: ArchitectureStage = {
   ],
   detailDiagram: {
     nodes: [
-      { id: 'protocol', label: 'VectorStore Protocol', caption: 'ensure · upsert · search · delete', kind: 'artifact', position: at(0, 0) },
+      { id: 'protocol', label: 'VectorStore Protocol', caption: 'ensure · upsert · search · list · delete', kind: 'artifact', position: at(0, 0) },
       { id: 'collection', label: 'Ensure the collection', caption: 'cosine distance · 768 dimensions', kind: 'step', position: at(0, 1) },
       { id: 'indexes', label: 'Index the filter fields', caption: 'source type · name · extension', kind: 'step', position: at(0, 2) },
       { id: 'pointid', label: 'Derive the point id', caption: 'UUIDv5 from the SHA-256 chunk id', kind: 'step', position: at(0, 3) },

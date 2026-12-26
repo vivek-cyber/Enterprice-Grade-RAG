@@ -115,15 +115,16 @@ class IngestionTests(unittest.TestCase):
                 self.generate_page_images = True
 
         class FakePdfFormatOption:
-            def __init__(self, pipeline_options) -> None:
+            def __init__(self, pipeline_options, backend) -> None:
                 captured_options["pipeline_options"] = pipeline_options
+                captured_options["backend"] = backend
 
         class FakeDocument:
             pages = [1]
             tables = []
             pictures = [1]
 
-            def export_to_markdown(self) -> str:
+            def export_to_markdown(self, **options) -> str:
                 return "# converted"
 
         class FakeDocumentConverter:
@@ -145,6 +146,8 @@ class IngestionTests(unittest.TestCase):
                 return SimpleNamespace(InputFormat=SimpleNamespace(PDF="pdf"))
             if name == "docling.datamodel.pipeline_options":
                 return SimpleNamespace(PdfPipelineOptions=FakePdfPipelineOptions)
+            if name == "docling.backend.pypdfium2_backend":
+                return SimpleNamespace(PyPdfiumDocumentBackend="pdfium")
             raise ModuleNotFoundError(name)
 
         with (
@@ -162,6 +165,7 @@ class IngestionTests(unittest.TestCase):
         options = captured_options["pipeline_options"]
         self.assertEqual("# converted", content)
         self.assertEqual("docling", metadata["parser_engine"])
+        self.assertEqual("pdfium", captured_options["backend"])
         self.assertFalse(options.do_ocr)
         self.assertTrue(options.do_table_structure)
         self.assertFalse(options.do_picture_classification)
@@ -181,7 +185,7 @@ class IngestionTests(unittest.TestCase):
             tables: list = []
             pictures: list = []
 
-            def export_to_markdown(self) -> str:
+            def export_to_markdown(self, **options) -> str:
                 return "# only the first page survived"
 
         class FakeDocumentConverter:
@@ -200,12 +204,14 @@ class IngestionTests(unittest.TestCase):
             if name == "docling.document_converter":
                 return SimpleNamespace(
                     DocumentConverter=FakeDocumentConverter,
-                    PdfFormatOption=lambda pipeline_options: None,
+                    PdfFormatOption=lambda pipeline_options, backend: None,
                 )
             if name == "docling.datamodel.base_models":
                 return SimpleNamespace(InputFormat=SimpleNamespace(PDF="pdf"))
             if name == "docling.datamodel.pipeline_options":
                 return SimpleNamespace(PdfPipelineOptions=SimpleNamespace)
+            if name == "docling.backend.pypdfium2_backend":
+                return SimpleNamespace(PyPdfiumDocumentBackend="pdfium")
             raise ModuleNotFoundError(name)
 
         with patch(
@@ -371,7 +377,14 @@ class CheckpointTests(unittest.TestCase):
 
         cleaned = clean_text("Hello\x00   world\r\n\r\n\r\n    code   line  ")
 
-        self.assertEqual("Hello world\n\n code line", cleaned)
+        self.assertEqual("Hello world\n\n    code line", cleaned)
+
+    def test_cleaning_keeps_yaml_structure(self) -> None:
+        """Cleaning keeps yaml structure."""
+
+        yaml = "spec:\n  template:\n    spec:\n      containers:\n        - name: a"
+
+        self.assertEqual(yaml, clean_text(yaml))
 
     def test_chunking_creates_ordered_chunks_with_metadata(self) -> None:
         """Chunking creates ordered chunks with metadata."""
@@ -472,6 +485,9 @@ class CheckpointTests(unittest.TestCase):
             def upsert(self, points) -> None:
                 raise AssertionError("should not be called")
 
+            def list_sources(self):
+                return {}
+
             def search(self, vector, *, limit: int = 10):
                 raise AssertionError("should not be called")
 
@@ -514,6 +530,9 @@ class CheckpointTests(unittest.TestCase):
 
             def upsert(self, points) -> None:
                 self.upserted_points.extend(points)
+
+            def list_sources(self):
+                return {}
 
             def search(self, vector, *, limit: int = 10):
                 raise AssertionError("not exercised in this test")

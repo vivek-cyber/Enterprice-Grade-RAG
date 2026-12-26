@@ -82,5 +82,13 @@ class VectorStore(Protocol):
         rather than return junk".
         """
 
+    def list_sources(self) -> dict[str, str]:
+        """Map every stored chunk_id to the source_path it came from.
+
+        Lets ingestion tell which chunks are already stored and which are
+        left over from an edited or removed file. Empty if the collection
+        does not exist yet.
+        """
+
     def delete(self, chunk_ids: list[str]) -> None:
         """Remove points by chunk_id."""

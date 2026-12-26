@@ -42,6 +42,15 @@ two-tier pattern, implemented via `parse_with_docling()` /
   truncated document — fall back to a format-specific plain extractor
   (`pypdf`, `python-docx`, `python-pptx`, or a raw XML/BeautifulSoup parse).
 
+PDFs are read with Docling's **pdfium** reader. Its default reader passed 5.5 GB
+of memory on a 6-page paper, so most PDFs used to end up on the fallback path
+and lose their tables; pdfium stayed near 3 GB on the same files.
+
+**OCR** (reading text from page images) switches on only for PDFs that contain
+scanned pages, as found by `has_scanned_pages()`. It uses RapidOCR's English
+models, and within such a PDF reads only pages mostly covered by an image.
+Formulas are not transcribed, and charts and pictures are not described.
+
 `TxtParser` has no Docling path; it just tries a list of encodings in order
 (`encodings` class attribute) and records which one it used.
 
@@ -65,6 +74,38 @@ Add a new file type by subclassing `BaseParser`, setting `parser_name` and
   providers and falls through to the next on any exception; not currently
   wired into `scripts/ingest.py` (which uses `NomicEmbeddingProvider`
   directly) but available for a future multi-backend setup.
+
+## Chunking
+
+`chunk_document()` follows the headings and tables in Docling's Markdown, with
+`chunk_size` (1200 characters) as the upper limit:
+
+- A new section starts a new chunk. Short neighbouring sections are merged.
+- Each chunk opens with the headings it sits under (`Guide > Scaling`), also
+  stored as `section` in its metadata.
+- A table is kept whole if it fits, otherwise split between rows with its
+  column headings repeated (unless those take over half the chunk).
+- Long text still overlaps by `chunk_overlap`, starting on a whole word.
+
+Indentation at the start of a line is kept, since YAML and Python depend on it.
+Docling drops it from code samples in Word files, so those still lose it.
+
+Text not produced by Docling (`.txt` files, fallback parsers) has no reliable
+headings, so there only the size limit and natural breaks apply.
+
+## Re-ingesting a folder
+
+With a vector store, `ingest_folder()` compares its chunks with
+`VectorStore.list_sources()` and only embeds and uploads the missing ones. It
+uploads before it deletes, so an edited file is never absent from the store.
+`_find_stale_chunks()` decides what is deleted and is deliberately cautious: a
+file that failed to parse or came back empty, a file in another folder, and a
+run that produced no chunks at all never cause a delete.
+
+Identical copies are detected within one run only. The same file ingested from
+two separate folders in separate runs is still stored twice. Chunk ids do not
+depend on the embedding model, so pass `reembed=True` (`--reembed`) after
+changing it.
 
 ## Checkpointing (`checkpoint.py`)
 

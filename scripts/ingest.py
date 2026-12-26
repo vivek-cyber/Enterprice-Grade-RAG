@@ -7,6 +7,10 @@ Usage:
     python scripts/ingest.py DATA/true_data --collection rag_documents
     python scripts/ingest.py DATA --dry-run   # parse+chunk only, no embedding/upsert
     python scripts/ingest.py DATA --auto-resume  # restart on crash until fully ingested
+
+Rerunning is cheap and keeps the collection in line with the folder: unchanged
+files are not re-embedded, identical copies are skipped, and chunks from edited
+or deleted files are removed.
 """
 
 from __future__ import annotations
@@ -70,6 +74,14 @@ def parse_args() -> argparse.Namespace:
         help="Disable checkpointing; reparse every file even if cached.",
     )
     parser.add_argument(
+        "--reembed",
+        action="store_true",
+        help=(
+            "Embed and upload every chunk again, even if already stored. "
+            "Needed after changing the embedding model."
+        ),
+    )
+    parser.add_argument(
         "--auto-resume",
         action="store_true",
         help=(
@@ -124,6 +136,8 @@ def run_auto_resume(args: argparse.Namespace) -> int:
     ]
     if args.dry_run:
         child_argv.append("--dry-run")
+    if args.reembed:
+        child_argv.append("--reembed")
 
     def cached_file_count() -> int:
         return sum(1 for _ in checkpoint_dir.glob("*.json"))
@@ -197,6 +211,7 @@ def main() -> int:
         embedding_provider=embedding_provider,
         vector_store=vector_store,
         checkpoint_store=checkpoint_store,
+        reembed=args.reembed,
     )
 
     total_chunk_chars = sum(len(chunk.text) for chunk in report.chunks)
@@ -206,14 +221,23 @@ def main() -> int:
         f"Parsed files:    {report.parsed_files} ({report.cached_files} from checkpoint)"
     )
     print(f"Skipped files:   {report.skipped_count}")
+    print(f"Duplicate files: {len(report.duplicate_files)}")
     print(f"Failed files:    {report.failed_count}")
     print(f"Degraded files:  {len(report.warnings)}")
     print(f"Chunks produced: {len(report.chunks)}")
     print(f"Chunk text size: {total_chunk_chars / 1_000_000:.2f} MB")
+    if not args.dry_run:
+        print(f"Already stored:  {report.unchanged_chunks} chunks")
+        print(f"Outdated:        {report.removed_chunks} chunks removed")
     if report.embeddings:
         print(f"Embeddings:      {len(report.embeddings)}")
         print(f"Embedding model: {report.embeddings[0].model}")
         print(f"Vector dim:      {len(report.embeddings[0].vector)}")
+
+    if report.duplicate_files:
+        print("\nDuplicate files (identical to a file already included):")
+        for path, kept in report.duplicate_files.items():
+            print(f"  {path.name} = {kept}")
 
     if report.failed_files:
         print("\nFailed files:")

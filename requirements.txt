@@ -28,6 +28,12 @@ logfire[fastapi]
 # Docling provides local document conversion for PDFs and office formats with layout-aware structure.
 docling
 
+# pypdfium2 finds scanned pages and is the PDF reader Docling uses here; RapidOCR
+# (running on onnxruntime) reads the text in those pages.
+pypdfium2
+rapidocr
+onnxruntime
+
 # pypdf extracts text and page metadata from PDF files during ingestion.
 pypdf
 
